@@ -1,15 +1,14 @@
 #' Functions for plotting
 
+#' Plotting basis vectors
+#' 
 #' Plots the first q basis vectors
-#' 
-#' 
 #'
-#' @param DataBasis 
-#' @param q 
-#' @param output_inds
+#' @param DataBasis Output of [MakeDataBasis()]
+#' @param q The number of basis vectors to plot, defaults to 9.
+#' @param output_inds A vector of indices indicating which dimensions to plot. Defaults to `NULL`, which plots all \ell outputs.
 #' 
-#' @returns description
-#' 
+#' @returns Plotted basis vectors.
 #'
 #' @importFrom ggplot2 ggplot aes geom_point geom_line geom_errorbar scale_colour_manual labs vars geom_abline theme theme_bw facet_wrap
 #' @importFrom rlang .data
@@ -105,14 +104,20 @@ PlotBasis <- function(DataBasis, q = 9, output_inds = NULL){
 
 # Adding obs only works where 1D profiles, not 2D output. But could add as a panel?
 
-#' Plots ensemble of 1D profile/TS
-#'
-#' @param Data Can either be an ell x n matrix (rows = outputs, columns = simulations, or output of [MakeDataBasis()]
-#' @param AddMean 
-#' @param data_inds Which (simulation) data to plot. If NULL, plots all contained in `DataBasis`.
-#' @param output_inds Which output locations to plot. If NULL, plots all.
+#' Plotting simulations
 #' 
-#' @returns description
+#' Plots set of simulations, whether the output of a simulation is a single 1D profile, multiple 1D profiles, or a 2D field.
+#'
+#' @param Data Either an ell x n matrix or data frame, where the rows correspond to output dimensions and columns correspond to different simulations, or the output of [MakeDataBasis()]
+#' @param data_grid Optional. Provides labels for each input, which are used to determine whether to plot as a single curve, multiple curves, or a 2D field.
+#' @param AddMean Whether to add the mean (default), or plot the centred data.
+#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `Data` or `Data$CentredField`. If NULL, plots all contained in `DataBasis`.
+#' @param output_inds Which output locations to plot, corresponding to the rows of `Data` or `Data$CentredField` If NULL, plots all.
+#' @param Obs Optional. If provided, a vector with length equal to the number of rows of `Data` or `Data$CentredField`, to be plotted in red over the other simulations.
+#' @param MeanOnly If TRUE, plots the ensemble mean instead of every simulation.
+#' @param col_vec Optional. If provided, gives a colour scale for the different simulations. Should be a vector with length equal to the number of columns of `Data$CentredField`. Can be a continuous set of values or a factor with any number of levels.
+#' 
+#' @returns Plot of simulator output.
 #' 
 #' @export
 PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, output_inds = NULL, Obs = NULL, MeanOnly = FALSE, col_vec = NULL){
@@ -238,12 +243,14 @@ PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, o
     
     if (is.null(levels(col_vec))){
       plot <- plot +
-        viridis::scale_colour_viridis()
+        viridis::scale_colour_viridis() +
+        labs(col = '')
     }
     
     else {
       plot <- plot +
-        viridis::scale_colour_viridis(discrete = TRUE)
+        viridis::scale_colour_viridis(discrete = TRUE) +
+        labs(col = '')
     }
     
     if (!(add_col_legend)){
@@ -299,12 +306,14 @@ PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, o
     
     if (is.null(levels(col_vec))){
       plot <- plot +
-        viridis::scale_colour_viridis()
+        viridis::scale_colour_viridis() +
+        labs(col = '')
     }
     
     else {
       plot <- plot +
-        viridis::scale_colour_viridis(discrete = TRUE)
+        viridis::scale_colour_viridis(discrete = TRUE) +
+        labs(col = '')
     }
     
     if (!(add_col_legend)){
@@ -330,17 +339,19 @@ PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, o
 }
 
 
-#' Plots residuals for a given basis truncation
+#' Plotting basis residuals
 #'
-#' @param DataBasis 
-#' @param q Single value indicating where to truncate
-#' @param Obs 
-#' @param data_inds 
-#' @param output_inds 
-#' @param col_vec 
+#' For a given basis, plots the difference between the original data and the reconstructed data.
+#'
+#' @param DataBasis Output of [MakeDataBasis()]
+#' @param q Single value indicating where to truncate `DataBasis$tBasis`, defaults to 1.
+#' @param Obs Optional. If provided, overlays the residual for the reconstruction of this field. Should be uncentred, i.e., the function removes `DataBasis$EnsembleMean` automatically.
+#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `Data` or `Data$CentredField`. If NULL, plots all contained in `DataBasis`.
+#' @param output_inds Which output locations to plot, corresponding to the rows of `Data` or `Data$CentredField` If NULL, plots all.
+#' @param col_vec Optional. If provided, gives a colour scale for the different simulations. Should be a vector with length equal to the number of columns of `Data$CentredField`. Can be a continuous set of values or a factor with any number of levels.
 #' @param ...
 #'
-#' @returns 
+#' @returns Plot of residuals.
 #' 
 #' @export
 PlotResid <- function(DataBasis, q = 1, Obs = NULL, data_inds = NULL, output_inds = NULL, col_vec = NULL, ...){
@@ -378,9 +389,10 @@ PlotResid <- function(DataBasis, q = 1, Obs = NULL, data_inds = NULL, output_ind
 
 #' Projects and reconstructs runs
 #'
-#' @param DataBasis 
-#' @param q 
-#' @param data_inds 
+#' @param DataBasis Output of [MakeDataBasis()]
+#' @param q Single value indicating where to truncate `DataBasis$tBasis`, defaults to 1.
+#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `Data$CentredField`. If NULL, plots all contained in `DataBasis`.
+#' @param output_inds Which output locations to plot, corresponding to the rows of `Data$CentredField` If NULL, plots all.
 #' @param AddMean 
 #' @param residual 
 #' @param input_values 
@@ -541,25 +553,29 @@ PlotRecon <- function(DataBasis, q = 1, data_inds = 1:16, AddMean = TRUE, residu
 
 #' Plotting emulator samples
 #'
-#' Takes samples (or a summary of these) from BasisEmSamples and plots, adds the truth if this is provided
+#' Plots the mean, prediction interval and samples from an emulator for given input parameters. 
+#' 
+#' Can either be provided with an emulator and design, with predictions and samples evaluated within the function by calling [IndEmSamples()] or [BasisEmSamples()]), or simply with a set of samples to plot.
+#' 
+#' Where available, the true simulator output can be overlaid on each prediction panel, as can a common output vector (likely observations) across all panels.
 #'
-#' @param DataBasis 
-#' @param emulator 
-#' @param design 
+#' @param DataBasis Output of [MakeDataBasis()]
+#' @param emulator A single emulator, or list of emulators, usually fitted with [FitEmulators()] or calls of specific functions like [BuildGasp()].
+#' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators.
 #' @param samples 
+#' @param data_inds If provided, plots the true simulator output over the emulator samples. The indices should be ordered in the same way as in `design` or `samples`, and correspond to the columns of `Data$CentredField`.
+#' @param output_inds Which output locations to plot, corresponding to the rows of `Data$CentredField` If NULL, plots all.
+#' @param sample_inds If provided, plots the selected samples only (whilst still using all samples to calculate the mean and prediction interval).
+#' @param interval Prediction interval to plot. Defaults to 0.95, can be in (0,1).
+#' @param AddMean Whether to add the mean (default), or plot the centred data.
+#' @param Obs If provided, overlays this vector on all panels as a common reference point.
 #' @param output_name 
-#' @param sample_inds Only plot a subset of the provided samples. Still uses all samples to calculate mean/95%.
-#' @param data_inds If provided, plots the true simulator output over the emulator samples. The indices should be ordered in the same way as in `design` or `samples`, and correspond to simulations contained in `DataBasis`.
-#' @param output_inds 
-#' @param interval 
-#' @param AddMean 
-#' @param Obs 
 #' @param ... 
 #' 
-#' @returns
+#' @returns Plot of emulator predictions, with different panels representing different input settings.
 #' 
 #' @export
-PlotSamples <- function(DataBasis, emulator = NULL, design = NULL, samples = NULL, output_name = NULL, data_inds = NULL, sample_inds = NULL, output_inds = NULL, interval = 0.95, AddMean = TRUE, Obs = NULL,...){
+PlotSamples <- function(DataBasis, emulator = NULL, design = NULL, samples = NULL, data_inds = NULL, output_inds = NULL, sample_inds = NULL, interval = 0.95, AddMean = TRUE, Obs = NULL, output_name = NULL, ...){
 
   # If samples not provided, check have both an emulator and design
   if (is.null(samples)){
@@ -797,8 +813,8 @@ PlotSamples <- function(DataBasis, emulator = NULL, design = NULL, samples = NUL
 
 
 #'
-#'
 #' Function for processing samples and creating plotting object with [PlotSamples()]. Not for general use.
+#' 
 #'
 ProcessSamples <- function(samples, input_values, input_names, multi_var, output_inds, ns, data_inds, interval, sample_inds){
   
@@ -849,19 +865,6 @@ ProcessSamples <- function(samples, input_values, input_names, multi_var, output
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 #' Pairs plot
 #' 
 #' Plot pairs of coefficients and/or inputs, potentially coloured by a 3rd variable.
@@ -872,8 +875,9 @@ ProcessSamples <- function(samples, input_values, input_names, multi_var, output
 #' @param col Name of variable to colour points by. Defaults to `NULL`, i.e. colours all points the same.
 #' @param obs Observation to plot. Can be a data frame or matrix with 1 row with column names corresponding to `x`, `y`. If these names aren't found (because not present, or because a numeric vector was provided instead), the first 2 entries are used.
 #' @param obsvar Observation variance for plotting uncertainty. Can be a data frame or matrix with 1 row with column names corresponding to `x`, `y`. If these names aren't found (because not present, or because a numeric vector was provided instead), the first 2 entries are used.
+#' @param interval If `obs` and `obsvar` are provided, plots observational error at chosen level. Defaults to 0.95, can be in (0,1).
 #' 
-#' @returns description
+#' @returns Pairs plot.
 #' 
 #' @export
 PlotPair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obsvar = NULL, interval = 0.95){
@@ -977,9 +981,11 @@ PlotPair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obsvar = 
 
 
 
-#' Plots reconstruction error for each basis truncation
+#' Plotting reconstruction error
+#' 
+#' Plots the reconstruction error for each basis truncation
 #'
-#' @param DataBasis 
+#' @param DataBasis Output of [MakeDataBasis()]
 #' @param obs 
 #' @param qmax 
 #' @param ... 
@@ -1013,13 +1019,15 @@ PlotReconError <- function(DataBasis, obs, qmax = NULL, ...){
 }
 
 
-#' Plots proportion of variance cumulatively, or individually, explained by each basis vector
+#' Basis variance explained
+#' 
+#' Plots the proportion of variance cumulatively explained by each basis vector, either individually or cumulatively.
 #'
-#' @param DataBasis 
-#' @param type 
+#' @param DataBasis Output of [MakeDataBasis()]
+#' @param type Whether to plot the 'cumulative' variance explained, or the variance explained by each 'individual' vector.
 #' @param ... 
 #' 
-#' @returns description 
+#' @returns Plot.
 #' 
 #' @export
 PlotExplained <- function(DataBasis, type = 'cumulative', ...){
@@ -1054,7 +1062,7 @@ PlotExplained <- function(DataBasis, type = 'cumulative', ...){
 #' 
 #' Plots 2D surface of emulator mean and variance across input space
 #'
-#' @param predictions 
+#' @param predictions Either the output of [HistoryMatch()], in which case it contains both `$Preds` and the corresponding `$Design`, or a list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [Predict()] can be provided here.
 #' @param design If `predictions` is the output of [Predict()], or similarly has only components `$Expectation` and `$Variance`, the corresponding set of inputs is required. Defaults to `NULL`, in which case it searches for a design in `predictions`.
 #' @param inputs Names of inputs to plot on the x and y axis respectively. Defaults to `NULL`, in which case the first two columns of the design are used.
 #' @param output_ind Which column of predictions to use. Defaults to `NULL`, in which case the first output is plotted.
