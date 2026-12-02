@@ -332,6 +332,17 @@ RefitEmulator <- function(emulators, Response, tData = NULL, method = 'rgasp', .
 
 
 
+#' Function for extracting output names for each emulator in a list
+#'
+#' @param emulator 
+#' 
+#' @returns Character vector
+#' 
+#' @export 
+GetOutputNames <- function(emulator){
+  unlist(lapply(1:length(emulator), function(k) emulator[[k]]$response))
+}
+
 
 
 #### DF vs matrix ####
