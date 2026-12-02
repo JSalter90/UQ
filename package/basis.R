@@ -493,6 +493,47 @@ errors <- function(basis, obs, weightinv=NULL){
 }
 
 
+
+
+
+#' Calculating the proportion of data explained by a basis
+#'
+#' Calculates the proportion of the data that is explained by projection onto a basis.
+#'
+#' @param DataBasis Object containing the basis `$tBasis`.
+#' @param q The first $q$ basis vectors to use
+#' @param Data The data to be explained
+#' @param ... Arguments to pass to `[VarSingle()]`
+#'
+#' @returns The proportion of variability in the data explained by each basis vector individually and cumulatively
+#'
+#' @export
+VarExplained <- function(DataBasis, q = 10, Data = NULL, ...){
+  
+  # If don't provide different set of fields, assumes calculating variance explained across CentredField
+  if (is.null(Data)){
+    Data <- DataBasis$CentredField
+  }
+  
+  if (q > ncol(DataBasis$tBasis)){
+    q <- ncol(DataBasis$tBasis)
+  }
+  
+  vars <- rep(NA, q)
+  for (i in 1:q){
+    vars[i] <- VarSingle(DataBasis$tBasis[,i], Data, ...)
+  }
+  
+  vars <- data.frame(q = 1:q,
+                     Var = vars,
+                     Total = cumsum(vars))
+  
+  return(vars)
+}
+
+
+
+
 #' Calculating the proportion of data explained by a basis
 #'
 #' Calculates the proportion of the data that is explained by projection onto a basis.
@@ -507,9 +548,9 @@ errors <- function(basis, obs, weightinv=NULL){
 #' @returns The proportion of variability in the data that is explained by the basis
 #'
 #' @export
-VarExplained <- function(basis, data, weightinv = NULL, total_sum = NULL, psi = NULL, basis_lincom = NULL){
-  coeffs <- t(Project(data, basis, weightinv))
-  recon <- basis %*% coeffs
+VarSingle <- function(basis, data, weightinv = NULL, total_sum = NULL, psi = NULL, basis_lincom = NULL){
+  coeffs <- Project(data, basis, weightinv)
+  recon <- basis %*% t(coeffs)
   if (is.null(weightinv)){
     explained <- crossprod(c(recon))/crossprod(c(data))
   }
@@ -571,7 +612,7 @@ ExplainT <- function(DataBasis, vtot = 0.95, weightinv = NULL){
   v <- 0
   q <- 0
   while (v < vtot & q < ncol(DataBasis$tBasis)){
-    v <- VarExplained(DataBasis$tBasis[,1:(q+1)], DataBasis$CentredField, weightinv)
+    v <- VarSingle(DataBasis$tBasis[,1:(q+1)], DataBasis$CentredField, weightinv)
     q <- q + 1
   }
   return(q)
