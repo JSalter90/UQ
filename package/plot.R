@@ -870,12 +870,13 @@ ProcessSamples <- function(samples, input_values, input_names, multi_var, output
 #' @param x Name of variable to plot on the x axis. Defaults to `NULL`, which selects the 1st column of `data`.
 #' @param y Name of variable to plot on the y axis. Defaults to `NULL`, which selects the 2nd column of `data`.
 #' @param col Name of variable to colour points by. Defaults to `NULL`, i.e. colours all points the same.
-#' @param obs 
+#' @param obs Observation to plot. Can be a data frame or matrix with 1 row with column names corresponding to `x`, `y`. If these names aren't found (because not present, or because a numeric vector was provided instead), the first 2 entries are used.
+#' @param obsvar Observation variance for plotting uncertainty. Can be a data frame or matrix with 1 row with column names corresponding to `x`, `y`. If these names aren't found (because not present, or because a numeric vector was provided instead), the first 2 entries are used.
 #' 
 #' @returns description
 #' 
 #' @export
-PlotPair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obsvar = NULL){
+PlotPair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obsvar = NULL, interval = 0.95){
   
   data <- as.data.frame(data)
 
@@ -898,10 +899,51 @@ PlotPair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obsvar = 
     plot_data$col <- NA
   }
   
+  if (is.null(obs) & !(is.null(obsvar))){
+    stop('If provide obsvar, also need to provide obs')
+  }
+
   if (!(is.null(obs))){
-    obs <- as.data.frame(obs)
-    plot_data_obs <- data.frame(x = obs[,x],
-                                y = obs[,y])
+    if (is.numeric(obs)){
+      obs <- as.data.frame(t(obs))
+    }
+    else {
+      obs <- as.data.frame(obs)
+    }
+    
+    if (all(c(x,y) %in% colnames(obs))){
+      plot_data_obs <- data.frame(x = obs[,x],
+                                  y = obs[,y])
+    }
+    # If required names columns aren't present, assume 1st 2
+    else {
+      plot_data_obs <- data.frame(x = obs[,1],
+                                  y = obs[,2])
+    }
+  }
+  
+  # Repeat for obsvar if required
+  if (!(is.null(obsvar))){
+    if (interval <= 0 | interval >= 1){
+      stop('interval must be between 0 and 1')
+    }
+    interval <- c((1-interval)/2, 1 - (1-interval)/2)
+    
+    if (is.numeric(obsvar)){
+      obsvar <- as.data.frame(t(obsvar))
+    }
+    else {
+      obsvar <- as.data.frame(obsvar)
+    }
+    
+    if (all(c(x,y) %in% colnames(obsvar))){
+      plot_data_var <- data.frame(x = obsvar[,x],
+                                  y = obsvar[,y])
+    }
+    else {
+      plot_data_var <- data.frame(x = obsvar[,1],
+                                  y = obsvar[,2])
+    }
   }
   
   plot <- ggplot(plot_data, aes(.data$x, .data$y, col = .data$col)) +
@@ -921,15 +963,13 @@ PlotPair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obsvar = 
     plot <- plot + geom_point(data = plot_data_obs, col = 'red', size = 4, shape = 17)
   }
   
-  # if (!(is.null(Obs))){
-  #   plot1 <- plot1 + geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5)
-  # }
-  # 
-  # if (!(is.null(ObsVar))){
-  #   plot1 <- plot1 + 
-  #     geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-  #     geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
-  # }
+  if (!(is.null(obsvar))){
+    plot <- plot +
+      geom_vline(aes(xintercept = as.numeric(plot_data_obs$x) + stats::qnorm(interval[1])*as.numeric(sqrt(plot_data_var$x))), linetype = 'dashed', alpha = 0.5) +
+      geom_vline(aes(xintercept = as.numeric(plot_data_obs$x) + stats::qnorm(interval[2])*as.numeric(sqrt(plot_data_var$x))), linetype = 'dashed', alpha = 0.5) +
+      geom_hline(aes(yintercept = as.numeric(plot_data_obs$y) + stats::qnorm(interval[1])*as.numeric(sqrt(plot_data_var$y))), linetype = 'dashed', alpha = 0.5) +
+      geom_hline(aes(yintercept = as.numeric(plot_data_obs$y) + stats::qnorm(interval[2])*as.numeric(sqrt(plot_data_var$y))), linetype = 'dashed', alpha = 0.5)
+  }
   
   return(plot)
 }
