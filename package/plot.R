@@ -115,7 +115,7 @@ PlotBasis <- function(DataBasis, q = 9, output_inds = NULL){
 #' @returns description
 #' 
 #' @export
-PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, output_inds = NULL, Obs = NULL, MeanOnly = FALSE){
+PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, output_inds = NULL, Obs = NULL, MeanOnly = FALSE, col_vec = NULL){
   
   # If a matrix is provided
   if (is.matrix(Data) | is.data.frame(Data)){
@@ -204,6 +204,16 @@ PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, o
       Obs <- Obs - EnsMean[output_inds]
     }
   }
+  
+  # If col_vec not provided (for colouring different simulations), set equal to data_inds
+  if (is.null(col_vec)){
+    col_vec <- as.factor(data_inds)
+    add_col_legend <- FALSE
+  }
+  
+  else {
+    add_col_legend <- TRUE
+  }
 
   # Flag for whether the 2nd dimension relates to grid values or multiple variables
   if (length(input_names) > 1){
@@ -213,22 +223,38 @@ PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, o
   if (length(input_names) == 1){
     plot_data <- data.frame(Input = input_values,
                             Output = c(SimOutput[output_inds,data_inds] + mu),
-                            Run = rep(data_inds, each = length(output_inds)))
+                            Run = rep(data_inds, each = length(output_inds)),
+                            Colour = rep(col_vec, each = length(output_inds)))
     
     if (MeanOnly){
       plot_data$Run <- 'Mean'
     }
     
-    plot <- ggplot(plot_data, aes(x = .data$Input, y = .data$Output, col = as.factor(.data$Run))) +
+    plot <- ggplot(plot_data, aes(x = .data$Input, y = .data$Output, linetype = as.factor(.data$Run), col = .data$Colour)) +
       geom_line() +
       labs(x = input_names) +
-      theme_bw() +
-      theme(legend.position = 'none')
+      scale_linetype_manual(values = rep(1, length(data_inds)), guide = 'none') +
+      theme_bw()
+    
+    if (is.null(levels(col_vec))){
+      plot <- plot +
+        viridis::scale_colour_viridis()
+    }
+    
+    else {
+      plot <- plot +
+        viridis::scale_colour_viridis(discrete = TRUE)
+    }
+    
+    if (!(add_col_legend)){
+      plot <- plot + 
+        theme(legend.position = 'none')
+    }
     
     if (!(is.null(Obs))){
       Obs <- data.frame(Input = input_values,
                         Output = Obs)
-      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], linewidth = 1.5)
+      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], linetype = 1, linewidth = 1.5)
     }
     
   }
@@ -257,24 +283,40 @@ PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, o
     plot_data <- data.frame(Input = input_values[,1],
                             Variable = input_values[,2],
                             Output = c(SimOutput[output_inds,data_inds] + mu),
-                            Run = rep(data_inds, each = length(output_inds)))
+                            Run = rep(data_inds, each = length(output_inds)),
+                            Colour = rep(col_vec, each = length(output_inds)))
     
     if (MeanOnly){
       plot_data$Run <- 'Mean'
     }
     
-    plot <- ggplot(plot_data, aes(x = .data$Input, y = .data$Output, col = as.factor(.data$Run))) +
+    plot <- ggplot(plot_data, aes(x = .data$Input, y = .data$Output, linetype = as.factor(.data$Run), col = .data$Colour)) +
       geom_line() +
       labs(x = input_names) +
+      scale_linetype_manual(values = rep(1, length(data_inds)), guide = 'none') +
       facet_wrap(vars(.data$Variable)) +
-      theme_bw() +
-      theme(legend.position = 'none')
+      theme_bw()
     
+    if (is.null(levels(col_vec))){
+      plot <- plot +
+        viridis::scale_colour_viridis()
+    }
+    
+    else {
+      plot <- plot +
+        viridis::scale_colour_viridis(discrete = TRUE)
+    }
+    
+    if (!(add_col_legend)){
+      plot <- plot + 
+        theme(legend.position = 'none')
+    }
+
     if (!(is.null(Obs))){
       Obs <- data.frame(Input = input_values[,1],
                         Variable = input_values[,2],
                         Output = Obs)
-      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], linewidth = 1.5)
+      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], linetype = 1, linewidth = 1.5)
     }
   }
   
