@@ -17,7 +17,7 @@
 #' \item{}
 #'
 #' @export
-MakeDataBasis <- function(data, weightinv = NULL, W = NULL, RemoveMean = TRUE, Coeffs = TRUE, StoreEigen = TRUE){
+MakeDataBasis <- function(data, weightinv = NULL, W = NULL, RemoveMean = TRUE, Coeffs = TRUE, grid = NULL, StoreEigen = TRUE){
   if (RemoveMean == TRUE){
     EnsembleMean <- apply(data, 1, mean)
     CentredField <- 0*data
@@ -47,10 +47,10 @@ MakeDataBasis <- function(data, weightinv = NULL, W = NULL, RemoveMean = TRUE, C
     if (StoreEigen & !(is.null(tSVD$Q))){
       Q <- tSVD$Q
       Lambda <- tSVD$Lambda
-      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Coeffs = tCoeffs, Q = Q, Lambda = Lambda))
+      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Coeffs = tCoeffs, Q = Q, Lambda = Lambda, grid = grid))
     }
     else {
-      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Coeffs = tCoeffs))
+      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Coeffs = tCoeffs, grid = grid))
     }
   }
   else if (!is.null(W) & is.null(weightinv)){
@@ -76,10 +76,10 @@ MakeDataBasis <- function(data, weightinv = NULL, W = NULL, RemoveMean = TRUE, C
     }
     
     if (StoreEigen){
-      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Coeffs = tCoeffs, Q = Q, Lambda = Lambda, Winv = Winv))
+      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Coeffs = tCoeffs, Q = Q, Lambda = Lambda, Winv = Winv, grid = grid))
     }
     else {
-      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Winv = Winv, Coeffs = tCoeffs))
+      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Winv = Winv, Coeffs = tCoeffs, grid = grid))
     }
   }
 }
