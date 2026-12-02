@@ -107,7 +107,7 @@ PlotBasis <- function(DataBasis, q = 9, output_inds = NULL){
 
 #' Plots ensemble of 1D profile/TS
 #'
-#' @param DataBasis 
+#' @param Data Can either be an ell x n matrix (rows = outputs, columns = simulations, or output of [MakeDataBasis()]
 #' @param AddMean 
 #' @param data_inds Which (simulation) data to plot. If NULL, plots all contained in `DataBasis`.
 #' @param output_inds Which output locations to plot. If NULL, plots all.
@@ -115,11 +115,29 @@ PlotBasis <- function(DataBasis, q = 9, output_inds = NULL){
 #' @returns description
 #' 
 #' @export
-PlotData <- function(DataBasis, AddMean = TRUE, data_inds = NULL, output_inds = NULL, Obs = NULL, MeanOnly = FALSE){
+PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, output_inds = NULL, Obs = NULL, MeanOnly = FALSE){
   
-  ell <- nrow(DataBasis$tBasis)
-  n <- ncol(DataBasis$CentredField)
+  # If a matrix is provided
+  if (is.matrix(Data) | is.data.frame(Data)){
+    if (is.data.frame(Data)){
+      Data <- as.matrix(Data)
+    }
+    ell <- nrow(Data)
+    n <- ncol(Data)
+    EnsMean <- apply(Data, 1, mean)
+    SimOutput <- Data
+    DB <- FALSE
+  }
   
+  # If DataBasis is provided
+  else {
+    ell <- nrow(Data$tBasis)
+    n <- ncol(Data$CentredField)
+    EnsMean <- Data$EnsembleMean
+    SimOutput <- Data$CentredField
+    DB <- TRUE
+  }
+
   # If a specific subset hasn't been selected, use all ell dimensions
   if (is.null(output_inds)){
     output_inds <- 1:ell
@@ -138,10 +156,22 @@ PlotData <- function(DataBasis, AddMean = TRUE, data_inds = NULL, output_inds = 
     stop('Selected data_inds contain indices larger than the number of available simulations')
   }
   
-  # Extract dimension names and locations from DataBasis
-  input_values <- DataBasis$grid[output_inds,]
-  input_names <- colnames(DataBasis$grid)
+  # Extract dimension names and locations
+  if (!(is.null(data_grid))){
+    input_values <- data_grid[output_inds,]
+    input_names <- colnames(data_grid)
+  }
   
+  else if (DB){
+    input_values <- Data$grid[output_inds,]
+    input_names <- colnames(Data$grid)
+  }
+  
+  else {
+    input_values <- NULL
+    input_names <- NULL
+  }
+
   # If not provided, set
   if (is.null(input_names)){
     input_names <- 'Input'
@@ -152,13 +182,14 @@ PlotData <- function(DataBasis, AddMean = TRUE, data_inds = NULL, output_inds = 
   }
 
   if (MeanOnly){
-    DataBasis$CentredField <- 0*DataBasis$CentredField
-    mu <- DataBasis$EnsembleMean
+    SimOutput <- 0*SimOutput
+    mu <- EnsMean
     data_inds <- 1
   }
   
-  else if (AddMean){
-    mu <- DataBasis$EnsembleMean[output_inds]
+  # If Data was just a matrix, assume it's already uncentered, and hence can set mu = 0
+  else if (AddMean & DB){
+    mu <- EnsMean[output_inds]
   }
   
   else {
@@ -170,7 +201,7 @@ PlotData <- function(DataBasis, AddMean = TRUE, data_inds = NULL, output_inds = 
     Obs <- Obs[output_inds]
     
     if (!(AddMean)){
-      Obs <- Obs - DataBasis$EnsembleMean[output_inds]
+      Obs <- Obs - EnsMean[output_inds]
     }
   }
 
@@ -181,7 +212,7 @@ PlotData <- function(DataBasis, AddMean = TRUE, data_inds = NULL, output_inds = 
 
   if (length(input_names) == 1){
     plot_data <- data.frame(Input = input_values,
-                            Output = c(DataBasis$CentredField[output_inds,data_inds] + mu),
+                            Output = c(SimOutput[output_inds,data_inds] + mu),
                             Run = rep(data_inds, each = length(output_inds)))
     
     if (MeanOnly){
@@ -197,7 +228,7 @@ PlotData <- function(DataBasis, AddMean = TRUE, data_inds = NULL, output_inds = 
     if (!(is.null(Obs))){
       Obs <- data.frame(Input = input_values,
                         Output = Obs)
-      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], size = 1.5)
+      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], linewidth = 1.5)
     }
     
   }
@@ -205,7 +236,7 @@ PlotData <- function(DataBasis, AddMean = TRUE, data_inds = NULL, output_inds = 
   else if (length(input_names) == 2 & !multi_var){
     plot_data <- data.frame(Input1 = input_values[,1],
                             Input2 = input_values[,2],
-                            Output = c(DataBasis$CentredField[output_inds,data_inds] + mu[output_inds]),
+                            Output = c(SimOutput[output_inds,data_inds] + mu),
                             Run = rep(data_inds, each = length(output_inds)))
     
     if (MeanOnly){
@@ -225,7 +256,7 @@ PlotData <- function(DataBasis, AddMean = TRUE, data_inds = NULL, output_inds = 
   else if (length(input_names) == 2 & multi_var){
     plot_data <- data.frame(Input = input_values[,1],
                             Variable = input_values[,2],
-                            Output = c(DataBasis$CentredField[output_inds,data_inds] + mu[output_inds]),
+                            Output = c(SimOutput[output_inds,data_inds] + mu),
                             Run = rep(data_inds, each = length(output_inds)))
     
     if (MeanOnly){
@@ -243,7 +274,7 @@ PlotData <- function(DataBasis, AddMean = TRUE, data_inds = NULL, output_inds = 
       Obs <- data.frame(Input = input_values[,1],
                         Variable = input_values[,2],
                         Output = Obs)
-      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], size = 1.5)
+      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], linewidth = 1.5)
     }
   }
   
@@ -828,7 +859,7 @@ ProcessSamples <- function(samples, input_values, input_names, multi_var, output
 #' @returns description
 #' 
 #' @export
-PlotPair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL){
+PlotPair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obsvar = NULL){
   
   data <- as.data.frame(data)
 
@@ -873,6 +904,16 @@ PlotPair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL){
   if (!(is.null(obs))){
     plot <- plot + geom_point(data = plot_data_obs, col = 'red', size = 4, shape = 17)
   }
+  
+  # if (!(is.null(Obs))){
+  #   plot1 <- plot1 + geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5)
+  # }
+  # 
+  # if (!(is.null(ObsVar))){
+  #   plot1 <- plot1 + 
+  #     geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
+  #     geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
+  # }
   
   return(plot)
 }
