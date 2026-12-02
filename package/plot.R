@@ -1025,21 +1025,20 @@ PlotReconError <- function(DataBasis, obs, qmax = NULL, ...){
 PlotExplained <- function(DataBasis, type = 'cumulative', ...){
   
   n <- ncol(DataBasis$tBasis)
-  
-  vars <- lapply(1:n, function(k) VarExplained(DataBasis$tBasis[,1:k], DataBasis$CentredField, ...))
+  vars <- VarExplained(DataBasis$tBasis[,1:k], q = n, ...)
   
   if (type == 'cumulative'){
-    plot <- ggplot(data.frame(q = 1:n, Proportion = unlist(vars)), aes(x = .data$q, y = .data$Proportion)) +
+    plot <- ggplot(vars, aes(x = .data$q, y = .data$Total)) +
       geom_line() +
       ylim(0,1) +
-      labs(x = 'Vector') +
+      labs(x = 'Vector', y = 'Cumulative proportion') +
       theme_bw()
   }
   if (type == 'individual'){
-    plot <- ggplot(data.frame(q = 1:n, Proportion = diff(c(0,unlist(vars)))), aes(x = .data$q, y = .data$Proportion)) +
+    plot <- ggplot(vars, aes(x = .data$q, y = .data$Var)) +
       geom_point() +
       ylim(0,1) +
-      labs(x = 'Vector') +
+      labs(x = 'Vector', y = 'Proportion') +
       theme_bw()
   }
   return(plot)
