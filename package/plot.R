@@ -254,7 +254,7 @@ PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, o
     if (!(is.null(Obs))){
       Obs <- data.frame(Input = input_values,
                         Output = Obs)
-      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], linetype = 1, linewidth = 1.5)
+      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = 'red', linetype = 1, linewidth = 1.5)
     }
     
   }
@@ -316,7 +316,7 @@ PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, o
       Obs <- data.frame(Input = input_values[,1],
                         Variable = input_values[,2],
                         Output = Obs)
-      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = cols_validate[2], linetype = 1, linewidth = 1.5)
+      plot <- plot + geom_line(data = Obs, aes(x = .data$Input, y = .data$Output), col = 'red', linetype = 1, linewidth = 1.5)
     }
   }
   
@@ -330,70 +330,44 @@ PlotData <- function(Data, data_grid = NULL, AddMean = TRUE, data_inds = NULL, o
 }
 
 
-
-
-# Currently just does truncations for obs, but surely could do any ensemble member
-# Similar idea to PlotData
-# Could tag as a 'variable' the number used to recon
-# Could plot full ensemble of residuals given q
-
-#' Plots residual for each basis truncation
+#' Plots residuals for a given basis truncation
 #'
 #' @param DataBasis 
-#' @param obs 
-#' @param q 
-#' @param input_values 
-#' @param input_name 
-#' @param ... 
+#' @param q Single value indicating where to truncate
+#' @param Obs 
+#' @param data_inds 
+#' @param output_inds 
+#' @param col_vec 
+#' @param ...
 #'
 #' @returns 
 #' 
 #' @export
-PlotResid <- function(DataBasis, obs, q, ...){
+PlotResid <- function(DataBasis, q = 1, Obs = NULL, data_inds = NULL, output_inds = NULL, col_vec = NULL, ...){
   
-  ell <- nrow(DataBasis$tBasis)
-  #n <- ncol(DataBasis$CentredField)
-  
-  # Extract dimension names and locations from DataBasis
-  input_values <- DataBasis$grid[1:ell,]
-  input_names <- colnames(DataBasis$grid)
-  
-  # If not provided, set
-  if (is.null(input_names)){
-    input_names <- 'Input'
+  # Reconstruct ensemble
+  n <- ncol(DataBasis$CentredField)
+  resid <- 0*DataBasis$CentredField
+  for (i in 1:n){
+    tmp_field <- DataBasis$CentredField[,i]
+    tmp_recon <- ReconField(tmp_field, DataBasis$tBasis[,1:q], ...)
+    resid[,i] <- tmp_field - tmp_recon
   }
   
-  if (is.null(input_values)){
-    input_values <- 1:ell
+  # Reconstruct observations
+  if (!(is.null(Obs))){
+    centred_obs <- Obs - DataBasis$EnsembleMean
+    obs_recon <- ReconField(centred_obs, DataBasis$tBasis[,1:q], ...)
+    obs_resid <- centred_obs - obs_recon
   }
   
-  # Option 1 - plot all residuals for given q
-  
-  
-  
-  
-  # Option 2 - plot all residuals for multiple q
-  
-  # Option 3 - plot residual for single point
-  
-  
-  
-  
-  
-  plot_resids <- NULL
-  for (i in 1:q){
-    tmp <- ReconField(obs, DataBasis$tBasis[,1:i], ...)
-    plot_resids <- rbind(plot_resids, data.frame(Input = input_values,
-                                                 Error = obs - tmp,
-                                                 q = i))
+  else {
+    obs_resid <- NULL
   }
   
-  plot <- ggplot(plot_resids, aes(x = .data$Input, y = .data$Error)) +
-    geom_line() +
-    facet_wrap(vars(.data$q)) +
-    labs(x = input_names[1]) +
-    theme_bw() +
-    theme(legend.position = 'none')
+  # Plot via PlotData
+  plot <- PlotData(resid, data_grid = DataBasis$grid, AddMean = FALSE, Obs = obs_resid, data_inds = data_inds, output_inds = output_inds, col_vec = col_vec)
+
   return(plot)
 }
 
