@@ -340,7 +340,12 @@ RefitEmulator <- function(emulators, Response, tData = NULL, method = 'rgasp', .
 #' 
 #' @export 
 GetOutputNames <- function(emulator){
-  unlist(lapply(1:length(emulator), function(k) emulator[[k]]$response))
+  if (is.null(emulator$response)){
+    unlist(lapply(1:length(emulator), function(k) emulator[[k]]$response))
+  }
+  else {
+    emulator$response
+  }
 }
 
 
