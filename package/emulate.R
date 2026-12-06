@@ -24,13 +24,13 @@ cols_good <- viridis::viridis(100)[65]
 #' @param output_cols Deprecated, can provide column indices in `output`.
 #' @param covariance Covariance function. Defaults to `matern5_2`. If fitting multiple emulators, can be provided as a vector of the same length, otherwise assumes the same inputs are used for each output.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`. If fitting multiple emulators, can be provided as a vector of the same length, otherwise assumes the same inputs are used for each output.
-#' @param ... arguments for `BuildGasp`, `BuildHet`, `BuildGP` or `BuildDGP`.
+#' @param ... arguments for [build_gasp()], [build_het()], [build_gp()] or [build_dgp()].
 #' 
-#' @returns A list of emulators. See [BuildGasp()], [BuildHet()], [BuildGP()], [BuildDGP()] for the specific output given by each emulator type.
+#' @returns A list of emulators. See [build_gasp()], [build_het()], [build_gp()], [build_dgp()] for the specific output given by each emulator type.
 #' 
 #' @export
-FitEmulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, output_cols = NULL, 
-                         mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, ...){
+fit_emulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, output_cols = NULL, 
+                          mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, ...){
   
   n <- nrow(tData)
   p1 <- ncol(tData)
@@ -235,46 +235,46 @@ FitEmulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, o
   # Fit emulator(s)
   if (method %in% c('rgasp', 'gasp', 'Rgasp', 'Gasp')){
     if (n_em == 1){
-      ems <- BuildGasp(Response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
+      ems <- build_gasp(response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
     }
     
     else {
       ems <- parallel::mclapply(1:n_em, 
-                                function(k) BuildGasp(Response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...),
+                                function(k) build_gasp(response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...),
                                 mc.cores = n_cores)
     }
   }
   
   else if (method %in% c('gp')){
     if (n_em == 1){
-      ems <- BuildGP(Response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
+      ems <- build_gp(response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
     }
     
     else {
       ems <- lapply(1:n_em, 
-                    function(k) BuildGP(Response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...))
+                    function(k) build_gp(response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...))
     }
   }
   
   else if (method %in% c('dgp', 'dgpsi')){
     if (n_em == 1){
-      ems <- BuildDGP(Response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
+      ems <- build_dgp(response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
     }
     
     else {
       ems <- lapply(1:n_em, 
-                    function(k) BuildDGP(Response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...))
+                    function(k) build_dgp(response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...))
     }
   }
   
   else if (method %in% c('het', 'Het', 'hetgp', 'hetGP', 'HetGP')){
     if (n_em == 1){
-      ems <- BuildHet(Response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, ...)
+      ems <- build_het(response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, ...)
     }
     
     else {
       ems <- parallel::mclapply(1:n_em, 
-                                function(k) BuildHet(Response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], ...),
+                                function(k) build_het(response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], ...),
                                 mc.cores = n_cores)
     }
   }
@@ -293,23 +293,23 @@ FitEmulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, o
 #'
 #' By default, uses the same set of inputs as the original emulator (as only these are stored in the training data). To override this, a different training dataset can be provided here.
 #'
-#' @param emulators A list of emulators, likely the output of [FitEmulators()].
-#' @param Response The name of the output to be emulated.
+#' @param emulators A list of emulators, likely the output of [fit_emulators()].
+#' @param response The name of the output to be emulated.
 #' @param tData A data frame containing the training data, with column(s) relating to all inputs and a column for the output to be emulated. Defaults to `NULL`, in which case inherits the training data from the previously fitted emulator. Can provide different set of inputs here.
 #' @param method Which method to use for fitting the emulator(s). Defaults to rgasp `RobustGaSP`. Other options hetGP, gp, dgp (both use `dgpsi`).
-#' @param ... Other options to pass to [FitEmulators()].
+#' @param ... Other options to pass to [fit_emulators()].
 #' 
-#' @returns A list of emulators, with the emulator relating to `Response` replaced with the new fitted emulator.
+#' @returns A list of emulators, with the emulator relating to `response` replaced with the new fitted emulator.
 #' 
 #' @export
-RefitEmulator <- function(emulators, Response, tData = NULL, method = 'rgasp', ...){
+refit_emulator <- function(emulators, response, tData = NULL, method = 'rgasp', ...){
   
   n_em <- length(emulators)
   all_responses <- unlist(lapply(1:n_em, function(k) emulators[[k]]$response))
-  em_ind <- which(all_responses == Response)
+  em_ind <- which(all_responses == response)
   
   if (length(em_ind) == 0){
-    stop('Response is not consistent with any component of emulators')
+    stop('response is not consistent with any component of emulators')
   }
   
   if (length(em_ind) > 1){
@@ -322,7 +322,7 @@ RefitEmulator <- function(emulators, Response, tData = NULL, method = 'rgasp', .
   }
   
   # Fit new emulator
-  new_em <- FitEmulators(tData, method = method, ...)
+  new_em <- fit_emulators(tData, method = method, ...)
   
   # Replace in emulators
   emulators[[em_ind]] <- new_em
@@ -339,7 +339,7 @@ RefitEmulator <- function(emulators, Response, tData = NULL, method = 'rgasp', .
 #' @returns Character vector
 #' 
 #' @export 
-GetOutputNames <- function(emulator){
+get_output_names <- function(emulator){
   if (is.null(emulator$response)){
     unlist(lapply(1:length(emulator), function(k) emulator[[k]]$response))
   }
@@ -356,21 +356,21 @@ GetOutputNames <- function(emulator){
 #' 
 #' Scales input parameters to a common range.
 #' 
-#' @param design Design to be scaled, where each row as an input vector, each column is a particular input. The column names need to match with those provided in `InputRanges`.
-#' @param InputRanges Matrix or data frame providing input ranges. Should contain 3 columns (name, minimum value, maximum value) which can have any names, with each row corresponding to a different input parameter.
+#' @param design Design to be scaled, where each row as an input vector, each column is a particular input. The column names need to match with those provided in `input_ranges`.
+#' @param input_ranges Matrix or data frame providing input ranges. Should contain 3 columns (name, minimum value, maximum value) which can have any names, with each row corresponding to a different input parameter.
 #' @param range The range to scale inputs to. Defaults to (0,1).
 #' 
 #' @returns Scaled design, with same dimension as provided design.
 #' 
 #' @export
-ScaleInputs <- function(design, InputRanges, range = c(0,1)){
+scale_inputs <- function(design, input_ranges, range = c(0,1)){
   
   # Rename columns
-  InputRanges <- as.data.frame(InputRanges)
-  colnames(InputRanges) <- c('Input', 'Min', 'Max')
+  input_ranges <- as.data.frame(input_ranges)
+  colnames(input_ranges) <- c('Input', 'Min', 'Max')
   
   # Check all provided
-  if (any(!(colnames(design) %in% InputRanges$Input))){
+  if (any(!(colnames(design) %in% input_ranges$Input))){
     stop('Please provide ranges for each input in design')
   }
   
@@ -381,9 +381,9 @@ ScaleInputs <- function(design, InputRanges, range = c(0,1)){
   r <- r2 - r1
   
   for (i in 1:ncol(design)){
-    ind <- which(InputRanges$Input == colnames(design)[i])
-    scaled_design[,i] <- design[,i] - InputRanges$Min[ind]
-    scaled_design[,i] <- scaled_design[,i] / ((InputRanges$Max[ind] - InputRanges$Min[ind])/r)
+    ind <- which(input_ranges$Input == colnames(design)[i])
+    scaled_design[,i] <- design[,i] - input_ranges$Min[ind]
+    scaled_design[,i] <- scaled_design[,i] / ((input_ranges$Max[ind] - input_ranges$Min[ind])/r)
     scaled_design[,i] <- scaled_design[,i] + r1
   }
   
@@ -396,19 +396,19 @@ ScaleInputs <- function(design, InputRanges, range = c(0,1)){
 #' Unscales input parameters to their original range.
 #' 
 #' @param scaled_design The scaled design to be unscaled.
-#' @param InputRanges Matrix or data frame providing input ranges. Should contain 3 columns (name, minimum value, maximum value) which can have any names, with each row corresponding to a different input parameter.
+#' @param input_ranges Matrix or data frame providing input ranges. Should contain 3 columns (name, minimum value, maximum value) which can have any names, with each row corresponding to a different input parameter.
 #' @param range The range the scaled inputs are on. Defaults to (0,1).
 #' 
 #' @returns Unscaled design, with same dimension as provided design.
 #' 
 #' @export
-UnscaleInputs <- function(scaled_design, InputRanges, range = c(0,1)){
+unscale_inputs <- function(scaled_design, input_ranges, range = c(0,1)){
   
   # Rename columns
-  colnames(InputRanges) <- c('Input', 'Min', 'Max')
+  colnames(input_ranges) <- c('Input', 'Min', 'Max')
   
   # Check all provided
-  if (any(!(colnames(scaled_design) %in% InputRanges$Input))){
+  if (any(!(colnames(scaled_design) %in% input_ranges$Input))){
     stop('Please provide ranges for each input in design')
   }
   
@@ -419,10 +419,10 @@ UnscaleInputs <- function(scaled_design, InputRanges, range = c(0,1)){
   r <- r2 - r1
   
   for (i in 1:ncol(scaled_design)){
-    ind <- which(InputRanges$Input == colnames(scaled_design)[i])
+    ind <- which(input_ranges$Input == colnames(scaled_design)[i])
     design[,i] <- scaled_design[,i] - r1
-    design[,i] <- design[,i] * ((InputRanges$Max[ind] - InputRanges$Min[ind])/r)
-    design[,i] <- design[,i] + InputRanges$Min[ind]
+    design[,i] <- design[,i] * ((input_ranges$Max[ind] - input_ranges$Min[ind])/r)
+    design[,i] <- design[,i] + input_ranges$Min[ind]
   }
   
   return(design)
@@ -445,7 +445,7 @@ UnscaleInputs <- function(scaled_design, InputRanges, range = c(0,1)){
 #' \item{val_inds}{Which rows of `data` were assigned to the test/validation dataset.}
 #' 
 #' @export
-TrainTestSplit <- function(data, train = 0.75, seed = NULL){
+train_test_split <- function(data, train = 0.75, seed = NULL){
   n <- nrow(data)
   n_train <- ceiling(train * n)
   if (!(is.null(seed))){
@@ -471,9 +471,9 @@ TrainTestSplit <- function(data, train = 0.75, seed = NULL){
 #'
 #' Given emulator assumptions and training data, fits an emulator for the selected output using HetGP.
 #'
-#' @param Response A string indicating which output is being emulated. Must be consistent with a column of tData.
-#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `Response` to be emulated.
-#' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `Response` are assumed to be inputs.
+#' @param response A string indicating which output is being emulated. Must be consistent with a column of tData.
+#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
 #' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `tData`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param ... Other options to pass to [mleHetGP()].
@@ -485,11 +485,11 @@ TrainTestSplit <- function(data, train = 0.75, seed = NULL){
 #' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `tData`, this output contains only the columns relating to the emulator inputs and output.}
 #'
 #' @export
-BuildHet <- function(Response, tData, input = NULL, mean_fn = 'constant', covariance = 'Matern5_2', ...){
+build_het <- function(response, tData, input = NULL, mean_fn = 'constant', covariance = 'Matern5_2', ...){
   
-  ind_response <- which(colnames(tData) == Response)
+  ind_response <- which(colnames(tData) == response)
   
-  # If inputs not provided explicitly, use all columns before Response
+  # If inputs not provided explicitly, use all columns before response
   if (is.null(input)){
     input <- 1:(ind_response-1)
   }
@@ -515,13 +515,13 @@ BuildHet <- function(Response, tData, input = NULL, mean_fn = 'constant', covari
   }
   
   if (mean_fn == 'linear'){
-    linModel <- lm(paste(Response, '~', paste(colnames(tData_input), collapse = '+')), data = tData)
+    linModel <- lm(paste(response, '~', paste(colnames(tData_input), collapse = '+')), data = tData)
     tData_response <- as.numeric(resid(linModel))
   }
   
   # Other option is to provide a specific formula
   else if (!(mean_fn == 'constant')){
-    linModel <- lm(paste(Response, '~', mean_fn), data = tData)
+    linModel <- lm(paste(response, '~', mean_fn), data = tData)
     tData_response <- as.numeric(resid(linModel))
   }
   
@@ -533,14 +533,14 @@ BuildHet <- function(Response, tData, input = NULL, mean_fn = 'constant', covari
                         Z = het_input$Z, covtype = covariance, ...)
 
   #train_data <- cbind(train_input, train_response)
-  #colnames(train_data)[dim(train_data)[2]] <- Response
+  #colnames(train_data)[dim(train_data)[2]] <- response
   #validation_data <- cbind(validation_input, validation_response)
   
   train_data <- tData[,c(input, ind_response)]
   
   return(list(em = em,
               method = 'het',
-              response = Response,
+              response = response,
               mean_fn = mean_fn,
               train_data = train_data))
 }
@@ -553,9 +553,9 @@ BuildHet <- function(Response, tData, input = NULL, mean_fn = 'constant', covari
 #' 
 #' Given emulator assumptions and training data, fits an emulator for the selected output using rgasp.
 #' 
-#' @param Response A string indicating which output is being emulated. Must be consistent with a column of tData.
-#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `Response` to be emulated.
-#' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `Response` are assumed to be inputs.
+#' @param response A string indicating which output is being emulated. Must be consistent with a column of tData.
+#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
 #' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `tData`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`.
@@ -569,12 +569,12 @@ BuildHet <- function(Response, tData, input = NULL, mean_fn = 'constant', covari
 #' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `tData`, this output contains only the columns relating to the emulator inputs and output.}
 #' 
 #' @export
-BuildGasp <- function(Response, tData, input = NULL, mean_fn = 'constant', covariance = 'matern_5_2', nugget = TRUE, maxdf = NULL, ...){
+build_gasp <- function(response, tData, input = NULL, mean_fn = 'constant', covariance = 'matern_5_2', nugget = TRUE, maxdf = NULL, ...){
   
   n <- nrow(tData)
-  ind_response <- which(colnames(tData) == Response)
+  ind_response <- which(colnames(tData) == response)
   
-  # If inputs not provided explicitly, use all columns before Response
+  # If inputs not provided explicitly, use all columns before response
   if (is.null(input)){
     input <- 1:(ind_response-1)
   }
@@ -630,11 +630,11 @@ BuildGasp <- function(Response, tData, input = NULL, mean_fn = 'constant', covar
   }
   
   if (mean_fn == 'lm'){
-    return(list(em = em, lm = linModel, method = 'rgasp', response = Response, mean_fn = mean_fn, train_data = train_data))
+    return(list(em = em, lm = linModel, method = 'rgasp', response = response, mean_fn = mean_fn, train_data = train_data))
   }
   
   else {
-    return(list(em = em, method = 'rgasp', response = Response, mean_fn = mean_fn, train_data = train_data))
+    return(list(em = em, method = 'rgasp', response = response, mean_fn = mean_fn, train_data = train_data))
   }
 }
 
@@ -647,9 +647,9 @@ BuildGasp <- function(Response, tData, input = NULL, mean_fn = 'constant', covar
 #' 
 #' Given emulator assumptions and training data, fits an emulator for the selected output using dgpsi::gp.
 #'
-#' @param Response A string indicating which output is being emulated. Must be consistent with a column of tData.
-#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `Response` to be emulated.
-#' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `Response` are assumed to be inputs.
+#' @param response A string indicating which output is being emulated. Must be consistent with a column of tData.
+#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
 #' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `tData`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`.
@@ -664,11 +664,11 @@ BuildGasp <- function(Response, tData, input = NULL, mean_fn = 'constant', covar
 #' @export
 #'
 #' @examples
-BuildGP <- function(Response, tData, input = NULL, mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, ...){
+build_gp <- function(response, tData, input = NULL, mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, ...){
   
-  ind_response <- which(colnames(tData) == Response)
+  ind_response <- which(colnames(tData) == response)
   
-  # If input not provided explicitly, use all columns before Response
+  # If input not provided explicitly, use all columns before response
   if (is.null(input)){
     input <- 1:(ind_response-1)
   }
@@ -690,13 +690,13 @@ BuildGP <- function(Response, tData, input = NULL, mean_fn = 'constant', covaria
   }
   
   if (mean_fn == 'linear'){
-    linModel <- lm(paste(Response, '~', paste(colnames(tData_input), collapse = '+')), data = tData)
+    linModel <- lm(paste(response, '~', paste(colnames(tData_input), collapse = '+')), data = tData)
     tData_response <- as.numeric(resid(linModel))
   }
   
   # Other option is to provide a specific formula
   else if (!(mean_fn == 'constant')){
-    linModel <- lm(paste(Response, '~', mean_fn), data = tData)
+    linModel <- lm(paste(response, '~', mean_fn), data = tData)
     tData_response <- as.numeric(resid(linModel))
   }
 
@@ -707,7 +707,7 @@ BuildGP <- function(Response, tData, input = NULL, mean_fn = 'constant', covaria
   
   return(list(em = em,
               method = 'gp',
-              response = Response,
+              response = response,
               mean_fn = mean_fn,
               train_data = train_data))
 }
@@ -717,9 +717,9 @@ BuildGP <- function(Response, tData, input = NULL, mean_fn = 'constant', covaria
 #' 
 #' Given emulator assumptions and training data, fits an emulator for the selected output using dgpsi::dgp.
 #'
-#' @param Response A string indicating which output is being emulated. Must be consistent with a column of tData.
-#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `Response` to be emulated.
-#' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `Response` are assumed to be inputs.
+#' @param response A string indicating which output is being emulated. Must be consistent with a column of tData.
+#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
 #' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `tData`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`.
@@ -735,11 +735,11 @@ BuildGP <- function(Response, tData, input = NULL, mean_fn = 'constant', covaria
 #' @export
 #'
 #' @examples
-BuildDGP <- function(Response, tData, input = NULL, mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, vecchia = NULL, ...){
+build_dgp <- function(response, tData, input = NULL, mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, vecchia = NULL, ...){
   
-  ind_response <- which(colnames(tData) == Response)
+  ind_response <- which(colnames(tData) == response)
   
-  # If input not provided explicitly, use all columns before Response
+  # If input not provided explicitly, use all columns before response
   if (is.null(input)){
     input <- 1:(ind_response-1)
   }
@@ -761,13 +761,13 @@ BuildDGP <- function(Response, tData, input = NULL, mean_fn = 'constant', covari
   }
   
   if (mean_fn == 'linear'){
-    linModel <- lm(paste(Response, '~', paste(colnames(tData_input), collapse = '+')), data = tData)
+    linModel <- lm(paste(response, '~', paste(colnames(tData_input), collapse = '+')), data = tData)
     tData_response <- as.numeric(resid(linModel))
   }
   
   # Other option is to provide a specific formula
   else if (!(mean_fn == 'constant')){
-    linModel <- lm(paste(Response, '~', mean_fn), data = tData)
+    linModel <- lm(paste(response, '~', mean_fn), data = tData)
     tData_response <- as.numeric(resid(linModel))
   }
   
@@ -782,7 +782,7 @@ BuildDGP <- function(Response, tData, input = NULL, mean_fn = 'constant', covari
   
   return(list(em = em,
               method = 'dgp',
-              response = Response,
+              response = response,
               mean_fn = mean_fn,
               train_data = train_data))
 }
@@ -793,7 +793,7 @@ BuildDGP <- function(Response, tData, input = NULL, mean_fn = 'constant', covari
 #' 
 #' Wrapper of 1D predict functions, for single or multiple emulators.
 #' 
-#' @param emulator A single emulator, or list of emulators, usually fitted with [FitEmulators()] or calls of specific functions like [BuildGasp()].
+#' @param emulator A single emulator, or list of emulators, usually fitted with [fit_emulators()] or calls of specific functions like [build_gasp()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators.
 #' 
 #' @returns \item{Expectation}{A matrix containing emulator expectations, where the rows correspond to the rows of `design`, and the columns correspond to `emulator`.}
@@ -826,14 +826,14 @@ Predict <- function(emulator, design){
   Expectation <- Variance <- matrix(0, nrow = nrow(design), ncol = n_em)
   
   if (n_em == 1){
-    preds <- PredictSingle(emulator, design)
+    preds <- predict_single(emulator, design)
     Expectation[,1] <- preds$Expectation
     Variance[,1] <- preds$Variance
   }
 
   else {
     preds <- parallel::mclapply(1:n_em, 
-                                function(k) PredictSingle(emulator[[k]], design),
+                                function(k) predict_single(emulator[[k]], design),
                                 mc.cores = n_cores)
 
     for (j in 1:n_em){
@@ -854,12 +854,12 @@ Predict <- function(emulator, design){
 #' 
 #' Helper function to allow easier paralellisation of predictions. Not exported, call [Predict()] instead.
 #'
-#' @param emulator A single emulator, usually fitted with [FitEmulators()] or calls of specific functions like [BuildGasp()].
+#' @param emulator A single emulator, usually fitted with [fit_emulators()] or calls of specific functions like [build_gasp()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulator.
 #'
 #' @returns Emulator expectatin and variance at each design point.
 #' 
-PredictSingle <- function(emulator, design){
+predict_single <- function(emulator, design){
   
   # Check whether all required inputs are contained in design
   if (any(!(emulator$inputs %in% colnames(design)))){
@@ -870,19 +870,19 @@ PredictSingle <- function(emulator, design){
   
   
   if (emulator$method == 'rgasp'){
-    preds <- PredictGasp(emulator, design)
+    preds <- predict_gasp(emulator, design)
     preds$Expectation <- preds$mean
     preds$Variance <- preds$sd^2
   }
   
   else if (emulator$method %in% c('gp', 'dgp')){
-    preds <- PredictDGP(emulator, design)
+    preds <- predict_dgp(emulator, design)
     preds$Expectation <- c(preds$mean)
     preds$Variance <- c(preds$var)
   }
 
   else if (emulator$method == 'het'){
-    preds <- PredictHet(emulator, design)
+    preds <- predict_het(emulator, design)
     preds$Expectation <- preds$mean
     preds$Variance <- preds$sd2 + preds$nugs
   }
@@ -896,15 +896,15 @@ PredictSingle <- function(emulator, design){
 
 #' Evaluating hetGP emulator predictions
 #'
-#' Given an object output by [BuildHet()], makes predictions for a set of inputs.
+#' Given an object output by [build_het()], makes predictions for a set of inputs.
 #'
-#' @param emulator A single emulator object output by [BuildHet()].
+#' @param emulator A single emulator object output by [build_het()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulator. Must contain named columns for all inputs that were used in training the provided emulator.
 #'
 #' @returns An object containing the mean, variance (with nugget removed), and nugget variance, at each input location.
 #'
 #' @export
-PredictHet <- function(emulator, design){
+predict_het <- function(emulator, design){
   # Ensure columns are ordered in the same way as when the emulator was trained
   col_names <- colnames(emulator$train_data)[-ncol(emulator$train_data)]
   design <- design[,col_names]
@@ -935,15 +935,15 @@ PredictHet <- function(emulator, design){
 
 #' Evaluating GaSP emulator predictions
 #' 
-#' Given an object output by [BuildGasp()], makes predictions for a set of inputs.
+#' Given an object output by [build_gasp()], makes predictions for a set of inputs.
 #' 
-#' @param emulator A single emulator object output by [BuildGasp()].
+#' @param emulator A single emulator object output by [build_gasp()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulator. Must contain named columns for all inputs that were used in training the provided emulator.
 #' 
 #' @returns An object containing the mean, standard deviation, and lower and upper bounds of the 95% posterior credible interval (see predict,rgasp-method).
 #' 
 #' @export
-PredictGasp <- function(emulator, design){
+predict_gasp <- function(emulator, design){
   # Ensure columns are ordered in the same way as when the emulator was trained
   col_names <- colnames(emulator$train_data)[-ncol(emulator$train_data)]
   design <- design[,col_names]
@@ -979,9 +979,9 @@ PredictGasp <- function(emulator, design){
 
 #' Evaluating dgpsi emulator predictions
 #'
-#' Given an object output by [BuildGP()] or [BuildDGP()], makes predictions for a set of inputs.
+#' Given an object output by [build_gp()] or [build_dgp()], makes predictions for a set of inputs.
 #'
-#' @param emulator A single emulator object output by [BuildGP()] or [BuildDGP()].
+#' @param emulator A single emulator object output by [build_gp()] or [build_dgp()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulator. Must contain named columns for all inputs that were used in training the provided emulator.
 #'
 #' @returns An object containing the mean and variance at each input location.
@@ -989,7 +989,7 @@ PredictGasp <- function(emulator, design){
 #' @export
 #'
 #' @examples
-PredictDGP <- function(emulator, design){
+predict_dgp <- function(emulator, design){
   # Ensure columns are ordered in the same way as when the emulator was trained
   col_names <- colnames(emulator$train_data)[-ncol(emulator$train_data)]
   design <- design[,col_names]
@@ -1023,18 +1023,18 @@ PredictDGP <- function(emulator, design){
 #' Predicting and plotting out-of-sample predictions vs the true output.
 #'
 #' @param emulator A single emulator, or a list of emulators.
-#' @param valData Data frame of input vectors and true simulator output corresponding to each output in `emulator`. Set of input vectors used to evaluate the emulators, and plot the emulator predictions vs the truth.
+#' @param val_data Data frame of input vectors and true simulator output corresponding to each output in `emulator`. Set of input vectors used to evaluate the emulators, and plot the emulator predictions vs the truth.
 #' @param interval Prediction interval to plot as error bars. Defaults to 0.95, can be in (0,1).
 #' @param by_index Whether the x axis should be the true simulator output (`FALSE`, the default) or the training point index.
 #' @param by_input Whether to additionally produce plots with each input in turn on the x axis. Defaults to `FALSE`.
-#' @param Obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
-#' @param ObsVar Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
+#' @param obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
+#' @param obs_var Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
 #'
 #' @returns
 #' @export
 #'
 #' @examples
-Validate <- function(emulator, valData, interval = 0.95, by_index = FALSE, by_input = FALSE, Obs = NULL, ObsVar = NULL){
+validate <- function(emulator, val_data, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL){
   
   if (interval <= 0 | interval >= 1){
     stop('interval must be between 0 and 1')
@@ -1049,18 +1049,18 @@ Validate <- function(emulator, valData, interval = 0.95, by_index = FALSE, by_in
     n_em <- length(emulator)
   }
   
-  if (!(is.null(Obs))){
-    if (!(length(Obs) == n_em)){
+  if (!(is.null(obs))){
+    if (!(length(obs) == n_em)){
       stop('Number of observations must be the same as number of emulators.')
     }
   }
   
-  if (is.null(Obs) & !(is.null(ObsVar))){
-    stop('If provide ObsVar, also need to provide Obs.')
+  if (is.null(obs) & !(is.null(obs_var))){
+    stop('If provide obs_var, also need to provide obs.')
   }
   
-  if (!(is.null(ObsVar))){
-    if (!(length(ObsVar) == n_em)){
+  if (!(is.null(obs_var))){
+    if (!(length(obs_var) == n_em)){
       stop('Number of observation variances must be the same as number of emulators.')
     }
   }
@@ -1069,17 +1069,17 @@ Validate <- function(emulator, valData, interval = 0.95, by_index = FALSE, by_in
   em_types <- unlist(lapply(1:n_em, function(k) emulator[[k]]$method))
   
   if (n_em == 1){
-    plot <- ValidateSingle(emulator, valData, interval = interval, by_index = by_index, by_input = by_input, Obs = Obs, ObsVar = ObsVar)
+    plot <- validate_single(emulator, val_data, interval = interval, by_index = by_index, by_input = by_input, obs = obs, obs_var = obs_var)
   }
   
   else if (any(em_types %in% c('gp', 'dgp'))){
     plot <- lapply(1:n_em, 
-                   function(k) ValidateSingle(emulator[[k]], valData, interval = interval, by_index = by_index, by_input = by_input, Obs = Obs[k], ObsVar = ObsVar[k]))
+                   function(k) validate_single(emulator[[k]], val_data, interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]))
   }
   
   else {
     plot <- parallel::mclapply(1:n_em, 
-                               function(k) ValidateSingle(emulator[[k]], valData, interval = interval, by_index = by_index, by_input = by_input, Obs = Obs[k], ObsVar = ObsVar[k]),
+                               function(k) validate_single(emulator[[k]], val_data, interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]),
                                 mc.cores = n_cores)
   }
   
@@ -1100,18 +1100,18 @@ Validate <- function(emulator, valData, interval = 0.95, by_index = FALSE, by_in
 
 #' Given a validation dataset, predicts and plots the mean and 95% uncertainty interval against the true output
 #' 
-#' @param emulator either a single output from BuildGasp, or a list of emulators
-#' @param valData a validation data frame containing inputs and true output
+#' @param emulator either a single output from [build_gasp()], or a list of emulators
+#' @param val_data a validation data frame containing inputs and true output
 #' @param interval Prediction interval to plot as error bars. Defaults to 0.95, can be in (0,1).
 #' @param by_index Whether the x axis should be the true simulator output (`FALSE`, the default) or the training point index.
 #' @param by_input Whether to additionally produce plots with each input in turn on the x axis. Defaults to `FALSE`.
-#' @param Obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
-#' @param ObsVar Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
+#' @param obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
+#' @param obs_var Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
 #'
 #' @returns Plot(s).
 #' 
 #' @export
-ValidateSingle <- function(emulator, valData, interval = 0.95, by_index = FALSE, by_input = FALSE, Obs = NULL, ObsVar = NULL){
+validate_single <- function(emulator, val_data, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL){
   
   if (interval <= 0 | interval >= 1){
     stop('interval must be between 0 and 1')
@@ -1119,10 +1119,10 @@ ValidateSingle <- function(emulator, valData, interval = 0.95, by_index = FALSE,
   
   interval <- c((1-interval)/2, 1 - (1-interval)/2)
   
-  valData <- valData[,colnames(emulator$train_data)]
-  resp_ind <- ncol(valData)
-  design <- valData[,-resp_ind]
-  response <- valData[,resp_ind]
+  val_data <- val_data[,colnames(emulator$train_data)]
+  resp_ind <- ncol(val_data)
+  design <- val_data[,-resp_ind]
+  response <- val_data[,resp_ind]
   
   # If only 1 input, make sure formatted properly
   if (ncol(emulator$train_data) == 2){
@@ -1131,7 +1131,7 @@ ValidateSingle <- function(emulator, valData, interval = 0.95, by_index = FALSE,
   }
   
   if (emulator$method == 'rgasp'){
-    preds <- PredictGasp(emulator, design)
+    preds <- predict_gasp(emulator, design)
     preds$lower95 <- preds$upper95 <- NULL
     preds$lower <- preds$mean + stats::qnorm(interval[1])*preds$sd
     preds$upper <- preds$mean + stats::qnorm(interval[2])*preds$sd
@@ -1139,14 +1139,14 @@ ValidateSingle <- function(emulator, valData, interval = 0.95, by_index = FALSE,
   }
   
   if (emulator$method %in% c('gp', 'dgp')){
-    preds <- PredictDGP(emulator, design)
+    preds <- predict_dgp(emulator, design)
     preds$lower <- preds$mean + stats::qnorm(interval[1])*sqrt(preds$var)
     preds$upper <- preds$mean + stats::qnorm(interval[2])*sqrt(preds$var)
     preds$var <- preds$M <- NULL
   }
   
   if (emulator$method == 'het'){
-    preds <- PredictHet(emulator, design)
+    preds <- predict_het(emulator, design)
     vars <- preds$sd2 + preds$nugs
     preds$lower <- preds$mean + stats::qnorm(interval[1])*sqrt(vars)
     preds$upper <- preds$mean + stats::qnorm(interval[2])*sqrt(vars)
@@ -1177,14 +1177,14 @@ ValidateSingle <- function(emulator, valData, interval = 0.95, by_index = FALSE,
       theme_bw() +
       theme(legend.position = 'none')
     
-    if (!(is.null(Obs))){
-      plot1 <- plot1 + geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5)
+    if (!(is.null(obs))){
+      plot1 <- plot1 + geom_hline(aes(yintercept = as.numeric(obs)), alpha = 0.5)
     }
     
-    if (!(is.null(ObsVar))){
+    if (!(is.null(obs_var))){
       plot1 <- plot1 + 
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5)
     }
   }
   
@@ -1198,18 +1198,18 @@ ValidateSingle <- function(emulator, valData, interval = 0.95, by_index = FALSE,
       theme_bw() +
       theme(legend.position = 'none')
     
-    if (!(is.null(Obs))){
+    if (!(is.null(obs))){
       plot1 <- plot1 + 
-        geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5) + 
-        geom_vline(aes(xintercept = as.numeric(Obs)), alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs)), alpha = 0.5) + 
+        geom_vline(aes(xintercept = as.numeric(obs)), alpha = 0.5)
     }
     
-    if (!(is.null(ObsVar))){
+    if (!(is.null(obs_var))){
       plot1 <- plot1 + 
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_vline(aes(xintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_vline(aes(xintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_vline(aes(xintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_vline(aes(xintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5)
     }
   }
 
@@ -1227,14 +1227,14 @@ ValidateSingle <- function(emulator, valData, interval = 0.95, by_index = FALSE,
       theme_bw() +
       theme(legend.position = 'none')
     
-    if (!(is.null(Obs))){
-      plot2 <- plot2 + geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5)
+    if (!(is.null(obs))){
+      plot2 <- plot2 + geom_hline(aes(yintercept = as.numeric(obs)), alpha = 0.5)
     }
     
-    if (!(is.null(ObsVar))){
+    if (!(is.null(obs_var))){
       plot2 <- plot2 + 
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5)
     }
   }
   
@@ -1262,14 +1262,14 @@ ValidateSingle <- function(emulator, valData, interval = 0.95, by_index = FALSE,
 #' @param interval Prediction interval to plot as error bars. Defaults to 0.95, can be in (0,1).
 #' @param by_index Whether the x axis should be the true simulator output (`FALSE`, the default) or the training point index.
 #' @param by_input Whether to additionally produce plots with each input in turn on the x axis. Defaults to `FALSE`.
-#' @param Obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
-#' @param ObsVar Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
+#' @param obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
+#' @param obs_var Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
 #'
 #' @returns Leave-one-out plots for each emulator.
 #' @export
 #'
 #' @examples
-LeaveOneOut <- function(emulator, interval = 0.95, by_index = FALSE, by_input = FALSE, Obs = NULL, ObsVar = NULL){
+leave_one_out <- function(emulator, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL){
   
   # Find number of emulators
   if (!(is.null(emulator$method))){
@@ -1280,37 +1280,39 @@ LeaveOneOut <- function(emulator, interval = 0.95, by_index = FALSE, by_input = 
     n_em <- length(emulator)
   }
   
-  if (!(is.null(Obs))){
-    if (!(length(Obs) == n_em)){
+  if (!(is.null(obs))){
+    if (!(length(obs) == n_em)){
       stop('Number of observations must be the same as number of emulators.')
     }
   }
   
-  if (is.null(Obs) & !(is.null(ObsVar))){
-    stop('If provide ObsVar, also need to provide Obs.')
+  if (is.null(obs) & !(is.null(obs_var))){
+    stop('If provide obs_var, also need to provide obs.')
   }
   
-  if (!(is.null(ObsVar))){
-    if (!(length(ObsVar) == n_em)){
+  if (!(is.null(obs_var))){
+    if (!(length(obs_var) == n_em)){
       stop('Number of observation variances must be the same as number of emulators.')
     }
   }
   
   # List emulator types (if any are dgp, don't use mclapply later)
-  em_types <- unlist(lapply(1:n_em, function(k) emulator[[k]]$method))
-  
+  if (n_em > 1){
+    em_types <- unlist(lapply(1:n_em, function(k) emulator[[k]]$method))
+  }
+
   if (n_em == 1){
-    plot <- LeaveOneOutSingle(emulator, interval = interval, by_index = by_index, by_input = by_input, Obs = Obs, ObsVar = ObsVar)
+    plot <- leave_one_out_single(emulator, interval = interval, by_index = by_index, by_input = by_input, obs = obs, obs_var = obs_var)
   }
   
   else if (any(em_types %in% c('gp', 'dgp'))){
     plot <- lapply(1:n_em, 
-                   function(k) LeaveOneOutSingle(emulator[[k]], interval = interval, by_index = by_index, by_input = by_input, Obs = Obs[k], ObsVar = ObsVar[k]))
+                   function(k) leave_one_out_single(emulator[[k]], interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]))
   }
   
   else {
     plot <- parallel::mclapply(1:n_em, 
-                               function(k) LeaveOneOutSingle(emulator[[k]], interval = interval, by_index = by_index, by_input = by_input, Obs = Obs[k], ObsVar = ObsVar[k]),
+                               function(k) leave_one_out_single(emulator[[k]], interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]),
                                mc.cores = n_cores)
   }
   
@@ -1338,13 +1340,13 @@ LeaveOneOut <- function(emulator, interval = 0.95, by_index = FALSE, by_input = 
 #' @param interval Prediction interval to plot as error bars. Defaults to 0.95, can be in (0,1).
 #' @param by_index Whether the x axis should be the true simulator output (`FALSE`, the default) or the training point index.
 #' @param by_input Whether to additionally produce plots with each input in turn on the x axis. Defaults to `FALSE`.
-#' @param Obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
-#' @param ObsVar Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
+#' @param obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
+#' @param obs_var Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
 #' 
 #' @returns Leave-one-out plot(s).
 #' 
 #' @export
-LeaveOneOutSingle <- function(emulator, interval = 0.95, by_index = FALSE, by_input = FALSE, Obs = NULL, ObsVar = NULL){
+leave_one_out_single <- function(emulator, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL){
 
   if (interval <= 0 | interval >= 1){
     stop('interval must be between 0 and 1')
@@ -1425,14 +1427,14 @@ LeaveOneOutSingle <- function(emulator, interval = 0.95, by_index = FALSE, by_in
       theme_bw() +
       theme(legend.position = 'none')
     
-    if (!(is.null(Obs))){
-      plot1 <- plot1 + geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5)
+    if (!(is.null(obs))){
+      plot1 <- plot1 + geom_hline(aes(yintercept = as.numeric(obs)), alpha = 0.5)
     }
     
-    if (!(is.null(ObsVar))){
+    if (!(is.null(obs_var))){
       plot1 <- plot1 + 
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5)
     }
   }
   
@@ -1446,18 +1448,18 @@ LeaveOneOutSingle <- function(emulator, interval = 0.95, by_index = FALSE, by_in
       theme_bw() +
       theme(legend.position = 'none')
     
-    if (!(is.null(Obs))){
+    if (!(is.null(obs))){
       plot1 <- plot1 + 
-        geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5) + 
-        geom_vline(aes(xintercept = as.numeric(Obs)), alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs)), alpha = 0.5) + 
+        geom_vline(aes(xintercept = as.numeric(obs)), alpha = 0.5)
     }
     
-    if (!(is.null(ObsVar))){
+    if (!(is.null(obs_var))){
       plot1 <- plot1 + 
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_vline(aes(xintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_vline(aes(xintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_vline(aes(xintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_vline(aes(xintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5)
     }
   }
   
@@ -1475,14 +1477,14 @@ LeaveOneOutSingle <- function(emulator, interval = 0.95, by_index = FALSE, by_in
       theme_bw() +
       theme(legend.position = 'none')
     
-    if (!(is.null(Obs))){
-      plot2 <- plot2 + geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5)
+    if (!(is.null(obs))){
+      plot2 <- plot2 + geom_hline(aes(yintercept = as.numeric(obs)), alpha = 0.5)
     }
     
-    if (!(is.null(ObsVar))){
+    if (!(is.null(obs_var))){
       plot2 <- plot2 + 
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5)
     }
   }
   
@@ -1505,19 +1507,19 @@ LeaveOneOutSingle <- function(emulator, interval = 0.95, by_index = FALSE, by_in
 #'
 #' @param emulator 
 #' @param design 
-#' @param DataBasis 
+#' @param data_basis 
 #' @param interval Prediction interval to plot as error bars. Defaults to 0.95, can be in (0,1).
 #' @param output_inds Indices of locations (across the output field) to average over. Defaults to NULL, which uses all outputs
 #' @param data_inds 
 #' @param plot_sum 
 #' @param by_index Whether the x axis should be the true simulator output (`FALSE`, the default) or the training point index.
-#' @param Obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
-#' @param ObsVar Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
+#' @param obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
+#' @param obs_var Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
 #'
 #' @returns Validation plot comparing truth and emulator samples
 #'
 #' @export
-ValidateSummary <- function(emulator, design, DataBasis, interval = 0.95, output_inds = NULL, data_inds = NULL, plot_sum = FALSE, by_index = FALSE, Obs = NULL, ObsVar = NULL, ns = 1000){
+validate_summary <- function(emulator, design, data_basis, interval = 0.95, output_inds = NULL, data_inds = NULL, plot_sum = FALSE, by_index = FALSE, obs = NULL, obs_var = NULL, ns = 1000){
   
   if (interval <= 0 | interval >= 1){
     stop('interval must be between 0 and 1')
@@ -1537,10 +1539,10 @@ ValidateSummary <- function(emulator, design, DataBasis, interval = 0.95, output
   preds <- Predict(emulator, design)
 
   # Draw samples
-  Samples <- BasisEmSamples(DataBasis, predictions = preds, ns = ns)
+  Samples <- sample_basis_em(data_basis, predictions = preds, ns = ns)
   
   # Construct truth
-  Truth <- DataBasis$CentredField[,data_inds] + DataBasis$EnsembleMean
+  Truth <- data_basis$CentredField[,data_inds] + data_basis$EnsembleMean
   
   ell <- dim(Samples)[1]
   ns <- dim(Samples)[2]
@@ -1554,16 +1556,16 @@ ValidateSummary <- function(emulator, design, DataBasis, interval = 0.95, output
   if (plot_sum){
     SamplesSummary <- apply(Samples[output_inds,,], c(2,3), sum)
     
-    if (!(is.null(Obs))){
-      Obs <- sum(Obs[output_inds])
+    if (!(is.null(obs))){
+      obs <- sum(obs[output_inds])
     }
   }
   
   else {
     SamplesSummary <- apply(Samples[output_inds,,], c(2,3), mean)
     
-    if (!(is.null(Obs))){
-      Obs <- mean(Obs[output_inds])
+    if (!(is.null(obs))){
+      obs <- mean(obs[output_inds])
     }
   }
   
@@ -1614,14 +1616,14 @@ ValidateSummary <- function(emulator, design, DataBasis, interval = 0.95, output
       theme_bw() +
       theme(legend.position = 'none')
     
-    if (!(is.null(Obs))){
-      plot <- plot + geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5)
+    if (!(is.null(obs))){
+      plot <- plot + geom_hline(aes(yintercept = as.numeric(obs)), alpha = 0.5)
     }
     
-    if (!(is.null(ObsVar))){
+    if (!(is.null(obs_var))){
       plot1 <- plot1 + 
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5)
     }
   }
   
@@ -1635,18 +1637,18 @@ ValidateSummary <- function(emulator, design, DataBasis, interval = 0.95, output
       theme_bw() +
       theme(legend.position = 'none')
     
-    if (!(is.null(Obs))){
+    if (!(is.null(obs))){
       plot <- plot + 
-        geom_hline(aes(yintercept = as.numeric(Obs)), alpha = 0.5) + 
-        geom_vline(aes(xintercept = as.numeric(Obs)), alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs)), alpha = 0.5) + 
+        geom_vline(aes(xintercept = as.numeric(obs)), alpha = 0.5)
     }
     
-    if (!(is.null(ObsVar))){
+    if (!(is.null(obs_var))){
       plot1 <- plot1 + 
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_hline(aes(yintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_vline(aes(xintercept = as.numeric(Obs) + stats::qnorm(interval[1])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5) +
-        geom_vline(aes(xintercept = as.numeric(Obs) + stats::qnorm(interval[2])*as.numeric(sqrt(ObsVar))), linetype = 'dashed', alpha = 0.5)
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_hline(aes(yintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_vline(aes(xintercept = as.numeric(obs) + stats::qnorm(interval[1])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5) +
+        geom_vline(aes(xintercept = as.numeric(obs) + stats::qnorm(interval[2])*as.numeric(sqrt(obs_var))), linetype = 'dashed', alpha = 0.5)
     }
   }
 
@@ -1658,20 +1660,20 @@ ValidateSummary <- function(emulator, design, DataBasis, interval = 0.95, output
 #' 
 #' Takes mean/variance from set of basis emulators and samples reconstructed fields
 #'
-#' @param DataBasis Object containing the basis used in emulation (`$tBasis`), of which the first q columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
+#' @param data_basis Object containing the basis used in emulation (`$tBasis`), of which the first q columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
 #' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of `Predict` can be provided here.
-#' @param emulator A list of emulators for the leading $q$ coefficients of DataBasis$tBasis. If `predictions` are provided, `emulator` is ignored.
+#' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$tBasis. If `predictions` are provided, `emulator` is ignored.
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators. If `predictions` are provided, `design` is ignored.
 #' @param ns Number of samples for each input. Defaults to 100.
-#' @param AddMean
-#' @param ReturnAll 
-#' @param BasisUncertainty 
+#' @param add_mean
+#' @param return_all 
+#' @param basis_uncertainty 
 #' @param ... 
 #' 
 #' @returns description
 #' 
 #' @export
-BasisEmSamples <- function(DataBasis, predictions = NULL, emulator = NULL, design = NULL, ns = 100, AddMean = TRUE, ReturnAll = TRUE, BasisUncertainty = TRUE, ...){
+sample_basis_em <- function(data_basis, predictions = NULL, emulator = NULL, design = NULL, ns = 100, add_mean = TRUE, return_all = TRUE, basis_uncertainty = TRUE, ...){
   
   # Check provided with emulator and design if don't already have predictons
   if (is.null(predictions)){
@@ -1697,23 +1699,23 @@ BasisEmSamples <- function(DataBasis, predictions = NULL, emulator = NULL, desig
     q <- length(predictions$Expectation) 
   }
   
-  ell <- nrow(DataBasis$tBasis)
-  Basis <- DataBasis$tBasis[,1:q]
+  ell <- nrow(data_basis$tBasis)
+  Basis <- data_basis$tBasis[,1:q]
   
-  if (AddMean){
-    mu <- DataBasis$EnsembleMean
+  if (add_mean){
+    mu <- data_basis$EnsembleMean
   }
   else {
-    mu <- 0*DataBasis$EnsembleMean
+    mu <- 0*data_basis$EnsembleMean
   }
   
-  if (BasisUncertainty){
-    BasMinusQ <- DataBasis$tBasis[,-(1:q)] # get deleted vectors
-    DeletedCoeffs <- Project(DataBasis$CentredField, BasMinusQ, ...) # project onto these vectors
+  if (basis_uncertainty){
+    BasMinusQ <- data_basis$tBasis[,-(1:q)] # get deleted vectors
+    DeletedCoeffs <- Project(data_basis$CentredField, BasMinusQ, ...) # project onto these vectors
     EstVar <- apply(DeletedCoeffs, 2, stats::var) # variance on these vectors
     
     # Want full basis when reconstructing now
-    Basis <- DataBasis$tBasis
+    Basis <- data_basis$tBasis
     
     # Append zero means and these variances to $Expectation, $Variance
     if (n == 1){
@@ -1746,7 +1748,7 @@ BasisEmSamples <- function(DataBasis, predictions = NULL, emulator = NULL, desig
     }
   }
   
-  if (ReturnAll){
+  if (return_all){
     return(em_samp)
   }
   
@@ -1778,15 +1780,15 @@ BasisEmSamples <- function(DataBasis, predictions = NULL, emulator = NULL, desig
 #' 
 #' 
 #' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of `Predict` can be provided here.
-#' @param emulator A list of emulators for the leading $q$ coefficients of DataBasis$tBasis. If `predictions` are provided, `emulator` is ignored.
+#' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$tBasis. If `predictions` are provided, `emulator` is ignored.
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators. If `predictions` are provided, `design` is ignored.
 #' @param ns Number of samples for each input. Defaults to 100.
-#' @param ReturnAll 
+#' @param return_all 
 #' 
 #' @returns description
 #' 
 #' @export 
-IndEmSamples <- function(predictions = NULL, emulator = NULL, design = NULL, ns = 100, ReturnAll = TRUE){
+sample_ind_em <- function(predictions = NULL, emulator = NULL, design = NULL, ns = 100, return_all = TRUE){
   
   # Check provided with emulator and design if don't already have predictons
   if (is.null(predictions)){
@@ -1827,7 +1829,7 @@ IndEmSamples <- function(predictions = NULL, emulator = NULL, design = NULL, ns 
     }
   }
   
-  if (ReturnAll){
+  if (return_all){
     return(em_samp)
   }
   
