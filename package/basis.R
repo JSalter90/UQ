@@ -8,19 +8,19 @@
 #'
 #' @param data a matrix containing individual fields in the columns (i.e. the matrix has dimension lxn)
 #' @param weightinv the inverse of lxl positive definite weight matrix W. If NULL, the identity matrix is used
-#' @param RemoveMean if TRUE, centres the data prior to calculating the basis
+#' @param centre_data if TRUE, centres the data prior to calculating the basis
 #' @param StoreEigen if TRUE, stores Q, lambda from eigendecomposition of W (in order to make later calculations more efficient)
 #' @param W 
-#' @param Coeffs 
+#' @param coeffs 
 #' @param output_grid 
 #'
-#' @returns \item{tBasis}{The (weighted) SVD basis of the centred ensemble if RemoveMean = TRUE, of the original data otherwise}
-#' \item{CentredField}{The centred data if RemoveMean = TRUE, the original data otherwise.}
-#' \item{EnsembleMean}{The mean across the columns of the data. A zero vector if RemoveMean = FALSE}
+#' @returns \item{basis}{The (weighted) SVD basis of the centred ensemble if centre_data = TRUE, of the original data otherwise}
+#' \item{centred_field}{The centred data if centre_data = TRUE, the original data otherwise.}
+#' \item{ensemble_mean}{The mean across the columns of the data. A zero vector if centre_data = FALSE}
 #' \item{}
 #'
 #' @export
-create_data_basis <- function(data, weightinv = NULL, W = NULL, RemoveMean = TRUE, Coeffs = TRUE, output_grid = NULL, StoreEigen = TRUE){
+create_data_basis <- function(data, weightinv = NULL, W = NULL, centre_data = TRUE, coeffs = TRUE, output_grid = NULL, StoreEigen = TRUE){
   
   if (!(is.null(output_grid))){
     if (!(nrow(output_grid) == nrow(data))){
@@ -28,74 +28,74 @@ create_data_basis <- function(data, weightinv = NULL, W = NULL, RemoveMean = TRU
     }
   }
 
-  if (RemoveMean == TRUE){
-    EnsembleMean <- apply(data, 1, mean)
-    CentredField <- 0*data
+  if (centre_data == TRUE){
+    ensemble_mean <- apply(data, 1, mean)
+    centred_field <- 0*data
     for (i in 1:ncol(data)){
-      CentredField[,i] <- data[,i] - EnsembleMean
+      centred_field[,i] <- data[,i] - ensemble_mean
     }
   }
   else {
-    EnsembleMean <- c(rep(0, nrow(data)))
-    CentredField <- data
+    ensemble_mean <- c(rep(0, nrow(data)))
+    centred_field <- data
   }
   if (is.null(W)){
-    tSVD <- wsvd(t(CentredField), weightinv = weightinv)
-    tBasis <- tSVD$v
+    tSVD <- wsvd(t(centred_field), weightinv = weightinv)
+    basis <- tSVD$v
     
     # Remove final vector
-    if (RemoveMean){
-      tBasis <- tBasis[,-ncol(tBasis)]
+    if (centre_data){
+      basis <- basis[,-ncol(basis)]
     }
     
     tCoeffs <- NULL
-    if (Coeffs){
-      tCoeffs <- Project(CentredField, tBasis, weightinv = weightinv)
+    if (coeffs){
+      tCoeffs <- project(centred_field, basis, weightinv = weightinv)
       colnames(tCoeffs) <- paste0('C', 1:ncol(tCoeffs))
     }
 
     if (StoreEigen & !(is.null(tSVD$Q))){
       Q <- tSVD$Q
       Lambda <- tSVD$Lambda
-      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Coeffs = tCoeffs, Q = Q, Lambda = Lambda, output_grid = output_grid))
+      return(list(basis = basis, centred_field = centred_field, ensemble_mean = ensemble_mean, coeffs = tCoeffs, Q = Q, Lambda = Lambda, output_grid = output_grid))
     }
     else {
-      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Coeffs = tCoeffs, output_grid = output_grid))
+      return(list(basis = basis, centred_field = centred_field, ensemble_mean = ensemble_mean, coeffs = tCoeffs, output_grid = output_grid))
     }
   }
   else if (!is.null(W) & is.null(weightinv)){
+    if (!(nrow(centred_field) == nrow(W))){
+      stop('Number of rows in W and data should be the same')
+    }
     eig <- eigen(W)
     Q <- eig$vectors
     Lambda <- 1 / eig$values
     Winv <- Q %*% diag(Lambda) %*% t(Q)
     attr(Winv, 'diagonal') <- FALSE
     attr(Winv, 'identity') <- FALSE
-    tSVD <- wsvd(t(CentredField), weightinv = Winv, Q = Q, Lambda = Lambda)
-    tBasis <- tSVD$v
+    tSVD <- wsvd(t(centred_field), weightinv = Winv, Q = Q, Lambda = Lambda)
+    basis <- tSVD$v
     
     # Remove final vector
-    if (RemoveMean){
-      tBasis <- tBasis[,-ncol(tBasis)]
+    if (centre_data){
+      basis <- basis[,-ncol(basis)]
     }
     
     # Calculate projection
     tCoeffs <- NULL
-    if (Coeffs){
-      tCoeffs <- Project(CentredField, tBasis, weightinv = Winv)
+    if (coeffs){
+      tCoeffs <- project(centred_field, basis, weightinv = Winv)
       colnames(tCoeffs) <- paste0('C', 1:ncol(tCoeffs))
     }
     
     if (StoreEigen){
-      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Coeffs = tCoeffs, Q = Q, Lambda = Lambda, Winv = Winv, output_grid = output_grid))
+      return(list(basis = basis, centred_field = centred_field, ensemble_mean = ensemble_mean, coeffs = tCoeffs, Q = Q, Lambda = Lambda, Winv = Winv, output_grid = output_grid))
     }
     else {
-      return(list(tBasis = tBasis, CentredField = CentredField, EnsembleMean = EnsembleMean, Winv = Winv, Coeffs = tCoeffs, output_grid = output_grid))
+      return(list(basis = basis, centred_field = centred_field, ensemble_mean = ensemble_mean, Winv = Winv, coeffs = tCoeffs, output_grid = output_grid))
     }
   }
 }
-
-
-
 
 
 #' Combine input data with basis projections
@@ -110,8 +110,8 @@ create_data_basis <- function(data, weightinv = NULL, W = NULL, RemoveMean = TRU
 #' 
 #' @returns Inputs and outputs required for emulation
 #' 
-create_em_data <- function(design, data_basis, q = NULL, Noise = FALSE, weightinv = NULL, input_range = c(-1,1)){
-  if (q > ncol(data_basis$tBasis)){
+create_em_data <- function(design, data_basis, q = NULL, Noise = FALSE, weightinv = NULL, input_range = c(0,1)){
+  if (q > ncol(data_basis$basis)){
     stop('q is higher than the number of basis vectors, reduce')
   }
 
@@ -124,18 +124,18 @@ create_em_data <- function(design, data_basis, q = NULL, Noise = FALSE, weightin
     weightinv <- data_basis$Winv
   }
   
-  if (is.null(data_basis$Coeffs)){
-    tData <- Project(data_basis$CentredField, data_basis$tBasis[,1:q], weightinv = weightinv)
-    colnames(tData) <- paste0('C', 1:ncol(tData)) 
+  if (is.null(data_basis$coeffs)){
+    em_data <- project(data_basis$centred_field, data_basis$basis[,1:q], weightinv = weightinv)
+    colnames(em_data) <- paste0('C', 1:ncol(em_data)) 
   }
   
   else {
-    tData <- data_basis$Coeffs[,1:q]
+    em_data <- data_basis$coeffs[,1:q]
   }
   
   # Combine inputs with projections
-  tData <- data.frame(design, tData)
-  return(tData)
+  em_data <- data.frame(design, em_data)
+  return(em_data)
 }
 
 
@@ -240,32 +240,34 @@ get_inverse <- function(W){
 #'
 #' l <- 100 # dimension of output
 #' n <- 10 # number of runs
-#' data_basis <- create_data_basis(data = matrix(runif(l*n), nrow=l, ncol=n), RemoveMean = TRUE) # data is 100x10
+#' data_basis <- create_data_basis(data = matrix(runif(l*n), nrow=l, ncol=n), centre_data = TRUE) # data is 100x10
 #'
 #' # Project the (centred) ensemble onto the first 3 vectors of the SVD basis
 #'
-#' Coefficients <- Project(data = data_basis$CentredField, basis = data_basis$tBasis[,1:3])
+#' coefficients <- project(data = data_basis$centred_field, basis = data_basis$basis[,1:3])
 #'
 #' # Instead of projecting using W = I, define a W with varying diagonal
 #'
 #' W <- runif(l, 1, 5) * diag(l) # 100x100 diagonal matrix
 #' W_inv <- get_inverse(W) # inverse needed for projection
-#' Coefficients_weighted <- Project(data = data_basis$CentredField, basis = data_basis$tBasis[,1:3], weightinv = W_inv)
+#' coefficients_weighted <- project(data = data_basis$centred_field, basis = data_basis$basis[,1:3], weightinv = W_inv)
 #'
 #' @export
-Project <- function(data, basis, weightinv = NULL){
+project <- function(data, basis, weightinv = NULL){
+  
   d <- ncol(data)
   if (is.null(d)){
     d <- 1
   }
-  p <- ncol(basis)
-  #ell <- nrow(basis)
-  if (is.null(p)){
-    p <- 1
-  }
   if (d == 1){
     data <- as.vector(data)
   }
+  
+  p <- ncol(basis)
+  if (is.null(p)){
+    p <- 1
+  }
+  
   if (is.null(weightinv)){
     weightinv <- 0 # just need to set as something that isn't NULL so can give attribute
     attr(weightinv, 'diagonal') <- attr(weightinv, 'identity') <- TRUE
@@ -397,7 +399,7 @@ recon <- function(coeffs, basis){
 #'
 #' @export
 recon_field <- function(field, basis, ...){
-  coeffs <- Project(field, basis, ...)
+  coeffs <- project(field, basis, ...)
   recons <- recon(coeffs, basis)
   return(recons)
 }
@@ -510,7 +512,7 @@ errors <- function(basis, obs, weightinv=NULL){
 #'
 #' Calculates the proportion of the data that is explained by projection onto a basis.
 #'
-#' @param data_basis Object containing the basis `$tBasis`.
+#' @param data_basis Object containing the basis `$basis`.
 #' @param q The first $q$ basis vectors to use
 #' @param Data The data to be explained
 #' @param ... Arguments to pass to `[var_single()]`
@@ -520,18 +522,18 @@ errors <- function(basis, obs, weightinv=NULL){
 #' @export
 var_explained <- function(data_basis, q = 10, Data = NULL, ...){
   
-  # If don't provide different set of fields, assumes calculating variance explained across CentredField
+  # If don't provide different set of fields, assumes calculating variance explained across centred_field
   if (is.null(Data)){
-    Data <- data_basis$CentredField
+    Data <- data_basis$centred_field
   }
   
-  if (q > ncol(data_basis$tBasis)){
-    q <- ncol(data_basis$tBasis)
+  if (q > ncol(data_basis$basis)){
+    q <- ncol(data_basis$basis)
   }
   
   vars <- rep(NA, q)
   for (i in 1:q){
-    vars[i] <- var_single(data_basis$tBasis[,i], Data, ...)
+    vars[i] <- var_single(data_basis$basis[,i], Data, ...)
   }
   
   vars <- data.frame(q = 1:q,
@@ -559,7 +561,7 @@ var_explained <- function(data_basis, q = 10, Data = NULL, ...){
 #'
 #' @export
 var_single <- function(basis, data, weightinv = NULL, total_sum = NULL, psi = NULL, basis_lincom = NULL){
-  coeffs <- Project(data, basis, weightinv)
+  coeffs <- project(data, basis, weightinv)
   recon <- basis %*% t(coeffs)
   if (is.null(weightinv)){
     explained <- crossprod(c(recon))/crossprod(c(data))
@@ -621,8 +623,8 @@ var_single <- function(basis, data, weightinv = NULL, total_sum = NULL, psi = NU
 explain_prop <- function(data_basis, vtot = 0.95, weightinv = NULL){
   v <- 0
   q <- 0
-  while (v < vtot & q < ncol(data_basis$tBasis)){
-    v <- var_single(data_basis$tBasis[,1:(q+1)], data_basis$CentredField, weightinv)
+  while (v < vtot & q < ncol(data_basis$basis)){
+    v <- var_single(data_basis$basis[,1:(q+1)], data_basis$centred_field, weightinv)
     q <- q + 1
   }
   return(q)

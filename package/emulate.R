@@ -11,16 +11,16 @@ cols_good <- viridis::viridis(100)[65]
 #' 
 #' A function for fitting 1 or more emulators.
 #'
-#' The default behaviour is to fit a single emulator, with output given by the final column of `tData`, and all preceding columns assumed as inputs.
+#' The default behaviour is to fit a single emulator, with output given by the final column of `em_data`, and all preceding columns assumed as inputs.
 #' 
 #' The exception is if a column named C1 is found. If this exists, then this output and all subsequent columns are emulated, using all columns prior to C1 as inputs.
 #' 
 #' This default behaviour can be overriden by explicitly providing which columns relate to inputs and/or outputs.
 #' 
-#' @param tData A data frame containing the training data, with column(s) relating to all inputs and all outputs to be emulated. May also contain a noise column. May be the output of `ProcessData`.
+#' @param em_data A data frame containing the training data, with column(s) relating to all inputs and all outputs to be emulated. May also contain a noise column. May be the output of `ProcessData`.
 #' @param method Which method to use for fitting the emulator(s). Defaults to rgasp `RobustGaSP`. Other options hetGP, gp, dgp (both use `dgpsi`).
 #' @param input Column names or indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to the first output column are assumed to be inputs. Can be provided as numeric or character vectors. If fitting multiple emulators, can be provided as a list of input vectors, otherwise assumes the same inputs are used for each output.
-#' @param output Column names or indices corresponding to emulator outputs. Defaults to `NULL`, in which case either a column named C1 and all subsequent columns are emulated, or only the final column of `tData` is emulated.
+#' @param output Column names or indices corresponding to emulator outputs. Defaults to `NULL`, in which case either a column named C1 and all subsequent columns are emulated, or only the final column of `em_data` is emulated.
 #' @param output_cols Deprecated, can provide column indices in `output`.
 #' @param covariance Covariance function. Defaults to `matern5_2`. If fitting multiple emulators, can be provided as a vector of the same length, otherwise assumes the same inputs are used for each output.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`. If fitting multiple emulators, can be provided as a vector of the same length, otherwise assumes the same inputs are used for each output.
@@ -29,11 +29,11 @@ cols_good <- viridis::viridis(100)[65]
 #' @returns A list of emulators. See [build_gasp()], [build_het()], [build_gp()], [build_dgp()] for the specific output given by each emulator type.
 #' 
 #' @export
-fit_emulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, output_cols = NULL, 
+fit_emulators <- function(em_data, method = 'rgasp', input = NULL, output = NULL, output_cols = NULL, 
                           mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, ...){
   
-  n <- nrow(tData)
-  p1 <- ncol(tData)
+  n <- nrow(em_data)
+  p1 <- ncol(em_data)
   
   # To ensure consistency with previous version:
   # output <- output_names
@@ -48,7 +48,7 @@ fit_emulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, 
     
     else {
       output1 <- sort(output)
-      output2 <- sort(colnames(tData)[output_cols])
+      output2 <- sort(colnames(em_data)[output_cols])
       if (!(all(output1 == output2))){
         stop('Inconsistent outputs selected by output and output_cols, please provide consistent names/indices, or provide only one of these')
       }
@@ -63,47 +63,47 @@ fit_emulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, 
 
   # If nothing specific provided, first search for column named C1, and emulate this and all subsequent columns
   if (is.null(output)){
-    c1_ind <- which(colnames(tData) == 'C1')
+    c1_ind <- which(colnames(em_data) == 'C1')
     if (length(c1_ind) > 0){
       output_inds <- c1_ind:p1
-      output_names <- colnames(tData)[output_inds]
+      output_names <- colnames(em_data)[output_inds]
     }
     
-    # Otherwise select final column of tData to train emulator
+    # Otherwise select final column of em_data to train emulator
     else {
       output_inds <- p1
-      output_names <- colnames(tData)[output_inds]
+      output_names <- colnames(em_data)[output_inds]
     }
   }
   
-  # output might be specified as a numeric or character vector, match up to names/indices in tData and check exist
+  # output might be specified as a numeric or character vector, match up to names/indices in em_data and check exist
   else if (is.numeric(output)){
     output_inds <- output
-    output_names <- colnames(tData)[output_inds]
+    output_names <- colnames(em_data)[output_inds]
     
     if (any(is.na(output_names))){
       missing_output <- output_inds[which(is.na(output_names))]
-      stop(paste('tData is missing the following output indices that were chosen to be emulated, please provide or select different outputs:', paste(missing_output, collapse = ', ')))
+      stop(paste('em_data is missing the following output indices that were chosen to be emulated, please provide or select different outputs:', paste(missing_output, collapse = ', ')))
     }
   }
   
   else if (is.character(output)){
     output_names <- output
-    output_inds <- match(output_names, colnames(tData))
+    output_inds <- match(output_names, colnames(em_data))
     
     if (any(is.na(output_inds))){
       missing_output <- output[which(is.na(output_inds))]
-      stop(paste('tData is missing the following outputs that were chosen to be emulated, please provide or select different outputs:', paste(missing_output, collapse = ', ')))
+      stop(paste('em_data is missing the following outputs that were chosen to be emulated, please provide or select different outputs:', paste(missing_output, collapse = ', ')))
     }
   }
   
   else {
-    stop('Format of outputs not recognised, please provide either a numeric or character vector relating to columns of tData.')
+    stop('Format of outputs not recognised, please provide either a numeric or character vector relating to columns of em_data.')
   }
 
   n_em <- length(output_inds) # number of emulators to be fitted
   
-  # n_em may be empty if provided names are not contained in tData
+  # n_em may be empty if provided names are not contained in em_data
   # if (n_em < 1){
   #   stop('Please provide valid column indices or column names to be emulated')
   # }
@@ -131,11 +131,11 @@ fit_emulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, 
       for (i in 1:n_em){
         if (is.character(input[[i]])){
           input_names <- input[[i]]
-          input[[i]] <- match(input_names, colnames(tData))
+          input[[i]] <- match(input_names, colnames(em_data))
         
           if (any(is.na(input[[i]]))){
             missing_input <- input_names[which(is.na(input[[i]]))]
-            stop(paste('tData is missing the following inputs, please provide or select different inputs:', paste(missing_input, collapse = ', ')))
+            stop(paste('em_data is missing the following inputs, please provide or select different inputs:', paste(missing_input, collapse = ', ')))
           }
         }
       }
@@ -144,11 +144,11 @@ fit_emulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, 
     else {
       if (is.character(input)){
         input_names <- input
-        input <- match(input_names, colnames(tData))
+        input <- match(input_names, colnames(em_data))
         
         if (any(is.na(input))){
           missing_input <- input_names[which(is.na(input))]
-          stop(paste('tData is missing the following inputs, please provide or select different inputs:', paste(missing_input, collapse = ', ')))
+          stop(paste('em_data is missing the following inputs, please provide or select different inputs:', paste(missing_input, collapse = ', ')))
         }
       }
       
@@ -178,12 +178,12 @@ fit_emulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, 
   
   # Attempt to select columns with too high index
   if (any(output_inds > p1) | any(all_inputs > p1)){
-    stop('At least one provided index is higher than the number of columns of tData, please remove')
+    stop('At least one provided index is higher than the number of columns of em_data, please remove')
   }
 
   # Check haven't included output column in input set
   if (any(all_inputs %in% output_inds)){
-    duplicated_input <- colnames(tData)[all_inputs[which(all_inputs %in% output_inds)]]
+    duplicated_input <- colnames(em_data)[all_inputs[which(all_inputs %in% output_inds)]]
     stop(paste('Following columns have been included as both input and output, please refine:', paste(duplicated_input, collapse = ', ')))
   }
   
@@ -235,46 +235,46 @@ fit_emulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, 
   # Fit emulator(s)
   if (method %in% c('rgasp', 'gasp', 'Rgasp', 'Gasp')){
     if (n_em == 1){
-      ems <- build_gasp(response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
+      ems <- build_gasp(response = output_names[1], em_data = em_data, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
     }
     
     else {
       ems <- parallel::mclapply(1:n_em, 
-                                function(k) build_gasp(response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...),
+                                function(k) build_gasp(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...),
                                 mc.cores = n_cores)
     }
   }
   
   else if (method %in% c('gp')){
     if (n_em == 1){
-      ems <- build_gp(response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
+      ems <- build_gp(response = output_names[1], em_data = em_data, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
     }
     
     else {
       ems <- lapply(1:n_em, 
-                    function(k) build_gp(response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...))
+                    function(k) build_gp(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...))
     }
   }
   
   else if (method %in% c('dgp', 'dgpsi')){
     if (n_em == 1){
-      ems <- build_dgp(response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
+      ems <- build_dgp(response = output_names[1], em_data = em_data, input = input, mean_fn = mean_fn, covariance = covariance, nugget = nugget, ...)
     }
     
     else {
       ems <- lapply(1:n_em, 
-                    function(k) build_dgp(response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...))
+                    function(k) build_dgp(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...))
     }
   }
   
   else if (method %in% c('het', 'Het', 'hetgp', 'hetGP', 'HetGP')){
     if (n_em == 1){
-      ems <- build_het(response = output_names[1], tData = tData, input = input, mean_fn = mean_fn, covariance = covariance, ...)
+      ems <- build_het(response = output_names[1], em_data = em_data, input = input, mean_fn = mean_fn, covariance = covariance, ...)
     }
     
     else {
       ems <- parallel::mclapply(1:n_em, 
-                                function(k) build_het(response = output_names[k], tData = tData, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], ...),
+                                function(k) build_het(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], ...),
                                 mc.cores = n_cores)
     }
   }
@@ -295,14 +295,14 @@ fit_emulators <- function(tData, method = 'rgasp', input = NULL, output = NULL, 
 #'
 #' @param emulators A list of emulators, likely the output of [fit_emulators()].
 #' @param response The name of the output to be emulated.
-#' @param tData A data frame containing the training data, with column(s) relating to all inputs and a column for the output to be emulated. Defaults to `NULL`, in which case inherits the training data from the previously fitted emulator. Can provide different set of inputs here.
+#' @param em_data A data frame containing the training data, with column(s) relating to all inputs and a column for the output to be emulated. Defaults to `NULL`, in which case inherits the training data from the previously fitted emulator. Can provide different set of inputs here.
 #' @param method Which method to use for fitting the emulator(s). Defaults to rgasp `RobustGaSP`. Other options hetGP, gp, dgp (both use `dgpsi`).
 #' @param ... Other options to pass to [fit_emulators()].
 #' 
 #' @returns A list of emulators, with the emulator relating to `response` replaced with the new fitted emulator.
 #' 
 #' @export
-refit_emulator <- function(emulators, response, tData = NULL, method = 'rgasp', ...){
+refit_emulator <- function(emulators, response, em_data = NULL, method = 'rgasp', ...){
   
   n_em <- length(emulators)
   all_responses <- unlist(lapply(1:n_em, function(k) emulators[[k]]$response))
@@ -316,13 +316,13 @@ refit_emulator <- function(emulators, response, tData = NULL, method = 'rgasp', 
     stop('Chosen response has multiple matches in emulators, unclear which to replace')
   }
   
-  # Extract training data, if an alternative tData is not provided
-  if (is.null(tData)){
-    tData <- emulators[[em_ind]]$train_data
+  # Extract training data, if an alternative em_data is not provided
+  if (is.null(em_data)){
+    em_data <- emulators[[em_ind]]$train_data
   }
   
   # Fit new emulator
-  new_em <- fit_emulators(tData, method = method, ...)
+  new_em <- fit_emulators(em_data, method = method, ...)
   
   # Replace in emulators
   emulators[[em_ind]] <- new_em
@@ -471,10 +471,10 @@ train_test_split <- function(data, train = 0.75, seed = NULL){
 #'
 #' Given emulator assumptions and training data, fits an emulator for the selected output using HetGP.
 #'
-#' @param response A string indicating which output is being emulated. Must be consistent with a column of tData.
-#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param response A string indicating which output is being emulated. Must be consistent with a column of `em_data`.
+#' @param em_data Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
 #' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
-#' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `tData`.
+#' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `em_data`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param ... Other options to pass to [mleHetGP()].
 #'
@@ -482,20 +482,20 @@ train_test_split <- function(data, train = 0.75, seed = NULL){
 #' \item{method}{Label indicating that the emulator was fitted with HetGP.}
 #' \item{response}{Name of the emulated output.}
 #' \item{mean_fn}{Which mean function was used.}
-#' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `tData`, this output contains only the columns relating to the emulator inputs and output.}
+#' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `em_data`, this output contains only the columns relating to the emulator inputs and output.}
 #'
 #' @export
-build_het <- function(response, tData, input = NULL, mean_fn = 'constant', covariance = 'Matern5_2', ...){
+build_het <- function(response, em_data, input = NULL, mean_fn = 'constant', covariance = 'Matern5_2', ...){
   
-  ind_response <- which(colnames(tData) == response)
+  ind_response <- which(colnames(em_data) == response)
   
   # If inputs not provided explicitly, use all columns before response
   if (is.null(input)){
     input <- 1:(ind_response-1)
   }
   
-  tData_input <- tData[,input]
-  tData_response <- tData[,ind_response]
+  em_data_input <- em_data[,input]
+  em_data_response <- em_data[,ind_response]
   
   # Convert to correct naming for covariance
   if (covariance %in% c('matern5_2', 'matern_5_2', 'matern52', 'matern2.5', 'Matern5_2')){
@@ -515,18 +515,18 @@ build_het <- function(response, tData, input = NULL, mean_fn = 'constant', covar
   }
   
   if (mean_fn == 'linear'){
-    linModel <- lm(paste(response, '~', paste(colnames(tData_input), collapse = '+')), data = tData)
-    tData_response <- as.numeric(resid(linModel))
+    linModel <- lm(paste(response, '~', paste(colnames(em_data_input), collapse = '+')), data = em_data)
+    em_data_response <- as.numeric(resid(linModel))
   }
   
   # Other option is to provide a specific formula
   else if (!(mean_fn == 'constant')){
-    linModel <- lm(paste(response, '~', mean_fn), data = tData)
-    tData_response <- as.numeric(resid(linModel))
+    linModel <- lm(paste(response, '~', mean_fn), data = em_data)
+    em_data_response <- as.numeric(resid(linModel))
   }
   
-  # Process tData to handle replicates
-  het_input <- hetGP::find_reps(X = as.matrix(tData_input), Z = tData_response)
+  # Process em_data to handle replicates
+  het_input <- hetGP::find_reps(X = as.matrix(em_data_input), Z = em_data_response)
   
   # Fit emulator
   em <- hetGP::mleHetGP(X = list(X0 = het_input$X0, Z0 = het_input$Z0, mult = het_input$mult),
@@ -536,7 +536,7 @@ build_het <- function(response, tData, input = NULL, mean_fn = 'constant', covar
   #colnames(train_data)[dim(train_data)[2]] <- response
   #validation_data <- cbind(validation_input, validation_response)
   
-  train_data <- tData[,c(input, ind_response)]
+  train_data <- em_data[,c(input, ind_response)]
   
   return(list(em = em,
               method = 'het',
@@ -553,10 +553,10 @@ build_het <- function(response, tData, input = NULL, mean_fn = 'constant', covar
 #' 
 #' Given emulator assumptions and training data, fits an emulator for the selected output using rgasp.
 #' 
-#' @param response A string indicating which output is being emulated. Must be consistent with a column of tData.
-#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param response A string indicating which output is being emulated. Must be consistent with a column of `em_data`.
+#' @param em_data Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
 #' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
-#' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `tData`.
+#' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `em_data`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`.
 #' @param maxdf maximum number of terms allowed in the mean function, if step used. Defaults to 0.1*size of training data
@@ -566,22 +566,22 @@ build_het <- function(response, tData, input = NULL, mean_fn = 'constant', covar
 #' \item{method}{Label indicating that the emulator was fitted with rgasp.}
 #' \item{response}{Name of the emulated output.}
 #' \item{mean_fn}{Which mean function was used.}
-#' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `tData`, this output contains only the columns relating to the emulator inputs and output.}
+#' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `em_data`, this output contains only the columns relating to the emulator inputs and output.}
 #' 
 #' @export
-build_gasp <- function(response, tData, input = NULL, mean_fn = 'constant', covariance = 'matern_5_2', nugget = TRUE, maxdf = NULL, ...){
+build_gasp <- function(response, em_data, input = NULL, mean_fn = 'constant', covariance = 'matern_5_2', nugget = TRUE, maxdf = NULL, ...){
   
-  n <- nrow(tData)
-  ind_response <- which(colnames(tData) == response)
+  n <- nrow(em_data)
+  ind_response <- which(colnames(em_data) == response)
   
   # If inputs not provided explicitly, use all columns before response
   if (is.null(input)){
     input <- 1:(ind_response-1)
   }
   
-  tData_input <- tData[,input]
-  tData_response <- tData[,ind_response]
-  train_data <- tData[,c(input, ind_response)]
+  em_data_input <- em_data[,input]
+  em_data_response <- em_data[,ind_response]
+  train_data <- em_data[,c(input, ind_response)]
   
   # Convert to correct naming for covariance
   if (covariance %in% c('matern5_2', 'matern_5_2', 'matern52', 'matern2.5', 'Matern5_2')){
@@ -603,30 +603,30 @@ build_gasp <- function(response, tData, input = NULL, mean_fn = 'constant', cova
   # 'Trend' option defines mean function
   # Default is constant
   if (mean_fn == 'constant'){
-    em <- RobustGaSP::rgasp(design = tData_input, response = tData_response, kernel_type = covariance, nugget.est = nugget, ...)
+    em <- RobustGaSP::rgasp(design = em_data_input, response = em_data_response, kernel_type = covariance, nugget.est = nugget, ...)
   }
   
   else if (mean_fn == 'linear'){
     # For linear mean, design matrix is columns of 1s followed by design
-    X <- cbind(rep(1,n), tData_input)
-    em <- RobustGaSP::rgasp(design = tData_input, response = tData_response, trend = as.matrix(X), kernel_type = covariance, nugget.est = nugget, ...)
+    X <- cbind(rep(1,n), em_data_input)
+    em <- RobustGaSP::rgasp(design = em_data_input, response = em_data_response, trend = as.matrix(X), kernel_type = covariance, nugget.est = nugget, ...)
   }
 
   # else if (mean_fn == 'lm'){
   #   # In case linear model wasn't fitted with exact same data:
   #   tt <- stats::terms(linModel)
   #   tt <- stats::delete.response(tt)
-  #   mm <- stats::model.frame(tt, tData_input)
+  #   mm <- stats::model.frame(tt, em_data_input)
   #   X <- stats::model.matrix(tt, mm)
-  #   em <- RobustGaSP::rgasp(design = tData_input, response = tData_response, trend = as.matrix(X), kernel_type = covariance, nugget.est = nugget, ...)
+  #   em <- RobustGaSP::rgasp(design = em_data_input, response = em_data_response, trend = as.matrix(X), kernel_type = covariance, nugget.est = nugget, ...)
   # }
   
   # Other option is to provide a specific formula
   else {
     # Create model matrix
-    mm <- stats::model.frame(paste('~', mean_fn), tData_input)
-    X <- stats::model.matrix(mm, tData_input)
-    em <- RobustGaSP::rgasp(design = tData_input, response = tData_response, trend = as.matrix(X), kernel_type = covariance, nugget.est = nugget, ...)
+    mm <- stats::model.frame(paste('~', mean_fn), em_data_input)
+    X <- stats::model.matrix(mm, em_data_input)
+    em <- RobustGaSP::rgasp(design = em_data_input, response = em_data_response, trend = as.matrix(X), kernel_type = covariance, nugget.est = nugget, ...)
   }
   
   if (mean_fn == 'lm'){
@@ -647,10 +647,10 @@ build_gasp <- function(response, tData, input = NULL, mean_fn = 'constant', cova
 #' 
 #' Given emulator assumptions and training data, fits an emulator for the selected output using dgpsi::gp.
 #'
-#' @param response A string indicating which output is being emulated. Must be consistent with a column of tData.
-#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param response A string indicating which output is being emulated. Must be consistent with a column of `em_data`.
+#' @param em_data Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
 #' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
-#' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `tData`.
+#' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `em_data`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`.
 #' @param ... Other options to pass to [dgpsi::gp()].
@@ -659,22 +659,22 @@ build_gasp <- function(response, tData, input = NULL, mean_fn = 'constant', cova
 #' \item{method}{Label indicating that the emulator was fitted with dgpsi::gp.}
 #' \item{response}{Name of the emulated output.}
 #' \item{mean_fn}{Which mean function was used.}
-#' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `tData`, this output contains only the columns relating to the emulator inputs and output.}
+#' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `em_data`, this output contains only the columns relating to the emulator inputs and output.}
 #' 
 #' @export
 #'
 #' @examples
-build_gp <- function(response, tData, input = NULL, mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, ...){
+build_gp <- function(response, em_data, input = NULL, mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, ...){
   
-  ind_response <- which(colnames(tData) == response)
+  ind_response <- which(colnames(em_data) == response)
   
   # If input not provided explicitly, use all columns before response
   if (is.null(input)){
     input <- 1:(ind_response-1)
   }
   
-  tData_input <- tData[,input]
-  tData_response <- tData[,ind_response]
+  em_data_input <- em_data[,input]
+  em_data_response <- em_data[,ind_response]
   
   # Convert to correct naming for covariance
   if (covariance %in% c('matern5_2', 'matern_5_2', 'matern52', 'matern2.5', 'Matern5_2')){
@@ -690,20 +690,20 @@ build_gp <- function(response, tData, input = NULL, mean_fn = 'constant', covari
   }
   
   if (mean_fn == 'linear'){
-    linModel <- lm(paste(response, '~', paste(colnames(tData_input), collapse = '+')), data = tData)
-    tData_response <- as.numeric(resid(linModel))
+    linModel <- lm(paste(response, '~', paste(colnames(em_data_input), collapse = '+')), data = em_data)
+    em_data_response <- as.numeric(resid(linModel))
   }
   
   # Other option is to provide a specific formula
   else if (!(mean_fn == 'constant')){
-    linModel <- lm(paste(response, '~', mean_fn), data = tData)
-    tData_response <- as.numeric(resid(linModel))
+    linModel <- lm(paste(response, '~', mean_fn), data = em_data)
+    em_data_response <- as.numeric(resid(linModel))
   }
 
   # Fit emulator
-  em <- dgpsi::gp(as.matrix(tData_input), tData_response, name = covariance, nugget_est = nugget, verb = FALSE, ...)
+  em <- dgpsi::gp(as.matrix(em_data_input), em_data_response, name = covariance, nugget_est = nugget, verb = FALSE, ...)
 
-  train_data <- tData[,c(input, ind_response)]
+  train_data <- em_data[,c(input, ind_response)]
   
   return(list(em = em,
               method = 'gp',
@@ -717,10 +717,10 @@ build_gp <- function(response, tData, input = NULL, mean_fn = 'constant', covari
 #' 
 #' Given emulator assumptions and training data, fits an emulator for the selected output using dgpsi::dgp.
 #'
-#' @param response A string indicating which output is being emulated. Must be consistent with a column of tData.
-#' @param tData Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param response A string indicating which output is being emulated. Must be consistent with a column of `em_data`.
+#' @param em_data Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
 #' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
-#' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `tData`.
+#' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `em_data`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`.
 #' @param vecchia Whether to use the Vecchia approximation. Default is `NULL`, which will automatically apply the approximation if the number of training points is at least 500.
@@ -730,22 +730,22 @@ build_gp <- function(response, tData, input = NULL, mean_fn = 'constant', covari
 #' \item{method}{Label indicating that the emulator was fitted with dgpsi::dgp.}
 #' \item{response}{Name of the emulated output.}
 #' \item{mean_fn}{Which mean function was used.}
-#' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `tData`, this output contains only the columns relating to the emulator inputs and output.}
+#' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `em_data`, this output contains only the columns relating to the emulator inputs and output.}
 #' 
 #' @export
 #'
 #' @examples
-build_dgp <- function(response, tData, input = NULL, mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, vecchia = NULL, ...){
+build_dgp <- function(response, em_data, input = NULL, mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, vecchia = NULL, ...){
   
-  ind_response <- which(colnames(tData) == response)
+  ind_response <- which(colnames(em_data) == response)
   
   # If input not provided explicitly, use all columns before response
   if (is.null(input)){
     input <- 1:(ind_response-1)
   }
   
-  tData_input <- tData[,input]
-  tData_response <- tData[,ind_response]
+  em_data_input <- em_data[,input]
+  em_data_response <- em_data[,ind_response]
   
   # Convert to correct naming for covariance
   if (covariance %in% c('matern5_2', 'matern_5_2', 'matern52', 'matern2.5', 'Matern5_2')){
@@ -761,24 +761,24 @@ build_dgp <- function(response, tData, input = NULL, mean_fn = 'constant', covar
   }
   
   if (mean_fn == 'linear'){
-    linModel <- lm(paste(response, '~', paste(colnames(tData_input), collapse = '+')), data = tData)
-    tData_response <- as.numeric(resid(linModel))
+    linModel <- lm(paste(response, '~', paste(colnames(em_data_input), collapse = '+')), data = em_data)
+    em_data_response <- as.numeric(resid(linModel))
   }
   
   # Other option is to provide a specific formula
   else if (!(mean_fn == 'constant')){
-    linModel <- lm(paste(response, '~', mean_fn), data = tData)
-    tData_response <- as.numeric(resid(linModel))
+    linModel <- lm(paste(response, '~', mean_fn), data = em_data)
+    em_data_response <- as.numeric(resid(linModel))
   }
   
   if (is.null(vecchia)){
-    vecchia <- ifelse(nrow(tData) >= 500, TRUE, FALSE)
+    vecchia <- ifelse(nrow(em_data) >= 500, TRUE, FALSE)
   }
   
   # Fit emulator
-  em <- dgpsi::dgp(as.matrix(tData_input), tData_response, name = covariance, nugget_est = nugget, verb = FALSE, vecchia = vecchia, ...)
+  em <- dgpsi::dgp(as.matrix(em_data_input), em_data_response, name = covariance, nugget_est = nugget, verb = FALSE, vecchia = vecchia, ...)
   
-  train_data <- tData[,c(input, ind_response)]
+  train_data <- em_data[,c(input, ind_response)]
   
   return(list(em = em,
               method = 'dgp',
@@ -1542,7 +1542,7 @@ validate_summary <- function(emulator, design, data_basis, interval = 0.95, outp
   Samples <- sample_basis_em(data_basis, predictions = preds, ns = ns)
   
   # Construct truth
-  Truth <- data_basis$CentredField[,data_inds] + data_basis$EnsembleMean
+  Truth <- data_basis$centred_field[,data_inds] + data_basis$ensemble_mean
   
   ell <- dim(Samples)[1]
   ns <- dim(Samples)[2]
@@ -1660,9 +1660,9 @@ validate_summary <- function(emulator, design, data_basis, interval = 0.95, outp
 #' 
 #' Takes mean/variance from set of basis emulators and samples reconstructed fields
 #'
-#' @param data_basis Object containing the basis used in emulation (`$tBasis`), of which the first q columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
+#' @param data_basis Object containing the basis used in emulation (`$basis`), of which the first q columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
 #' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of `Predict` can be provided here.
-#' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$tBasis. If `predictions` are provided, `emulator` is ignored.
+#' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$basis. If `predictions` are provided, `emulator` is ignored.
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators. If `predictions` are provided, `design` is ignored.
 #' @param ns Number of samples for each input. Defaults to 100.
 #' @param add_mean
@@ -1699,23 +1699,23 @@ sample_basis_em <- function(data_basis, predictions = NULL, emulator = NULL, des
     q <- length(predictions$Expectation) 
   }
   
-  ell <- nrow(data_basis$tBasis)
-  Basis <- data_basis$tBasis[,1:q]
+  ell <- nrow(data_basis$basis)
+  Basis <- data_basis$basis[,1:q]
   
   if (add_mean){
-    mu <- data_basis$EnsembleMean
+    mu <- data_basis$ensemble_mean
   }
   else {
-    mu <- 0*data_basis$EnsembleMean
+    mu <- 0*data_basis$ensemble_mean
   }
   
   if (basis_uncertainty){
-    BasMinusQ <- data_basis$tBasis[,-(1:q)] # get deleted vectors
-    DeletedCoeffs <- Project(data_basis$CentredField, BasMinusQ, ...) # project onto these vectors
+    BasMinusQ <- data_basis$basis[,-(1:q)] # get deleted vectors
+    DeletedCoeffs <- project(data_basis$centred_field, BasMinusQ, ...) # project onto these vectors
     EstVar <- apply(DeletedCoeffs, 2, stats::var) # variance on these vectors
     
     # Want full basis when reconstructing now
-    Basis <- data_basis$tBasis
+    Basis <- data_basis$basis
     
     # Append zero means and these variances to $Expectation, $Variance
     if (n == 1){
@@ -1780,7 +1780,7 @@ sample_basis_em <- function(data_basis, predictions = NULL, emulator = NULL, des
 #' 
 #' 
 #' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of `Predict` can be provided here.
-#' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$tBasis. If `predictions` are provided, `emulator` is ignored.
+#' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$basis. If `predictions` are provided, `emulator` is ignored.
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators. If `predictions` are provided, `design` is ignored.
 #' @param ns Number of samples for each input. Defaults to 100.
 #' @param return_all 

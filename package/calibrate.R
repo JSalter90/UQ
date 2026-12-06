@@ -8,7 +8,7 @@
 #' 
 #' * `obs` is a scalar, and so `emulator` should contain only a single emulator, and the 1D implausibility is calculated via [impl()]
 #' * `obs` is a vector of length k, and `emulator` is a list of k emulators. Each of the k outputs is treated independently, and the 1D implausibility is calculated via [impl()]
-#' * `obs` is a vector of length l, and `emulator` is a list of q < l emulators. Assumes that the leading q coefficients from `data_basis$tBasis` have been emulated, and calculates [impl_field()] (efficiently via basis decomposition)
+#' * `obs` is a vector of length l, and `emulator` is a list of q < l emulators. Assumes that the leading q coefficients from `data_basis$basis` have been emulated, and calculates [impl_field()] (efficiently via basis decomposition)
 #' 
 #' Other cases (e.g., emulating l outputs independently, but wishing to calculate the l-dimensional implausibility rather than l independent 1D implausibilities) require explicitly setting `multivariate` to generate the desired behaviour.
 #' 
@@ -21,10 +21,10 @@
 #' @param emulator Either a single emulator, or a list of emulators, that provide predictions for the output(s) to be calibrated to. Likely an object output by `FitEmulators`. If `NULL`, `true_output` must be provided instead. 
 #' @param design Inputs at which to calculate the implausibility. If `NULL`, `previous_wave` must be provided instead. In this case, the implausibility is evaluated at all inputs in the current NROY space according to `previous_wave`.
 #' @param data_basis If the multivariate implausibility is to be calculated, then the function needs the basis that the emulated coefficients relate to. Likely an object output by [create_data_basis()]. If `NULL`, assumes that calculating the 1D implausibility independently across emulated outputs.
-#' @param obs The observations. Can be a single value or a vector. Its length needs to either match the number of emulators (1D implausibility case), the number of columns provided in `true_output`, or the dimension l of the basis vectors in `data_basis$tBasis`.
+#' @param obs The observations. Can be a single value or a vector. Its length needs to either match the number of emulators (1D implausibility case), the number of columns provided in `true_output`, or the dimension l of the basis vectors in `data_basis$basis`.
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. In the case of l independent outputs, can be provided as a vector of length l. In the case of the multivariate implausibility, needs to be an lxl matrix.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
-#' @param obs_inds If the observation vector is a subset of the full output as contained in `data_basis$tBasis`, this selects the indices from the full output that correspond to observations. Defaults to `NULL`, which corresponds to all outputs observed.
+#' @param obs_inds If the observation vector is a subset of the full output as contained in `data_basis$basis`, this selects the indices from the full output that correspond to observations. Defaults to `NULL`, which corresponds to all outputs observed.
 #' @param true_output The actual simulator output corresponding to `design`, so that the 'true' implausibility (i.e., with the exact output and zero variance) is calculated. Defaults to `NULL`. If provided, number of columns needs to be consistent with length of `obs`.
 #' @param multivariate Whether to calculate the k-dim implausibility (`TRUE`) or k 1D implausibilities (`FALSE`). The default is `auto`, which interprets which is desired given the provided lengths of `emulator` and `obs`.
 #' @param previous_wave The previous wave of history matching, containing a set of points that are in the current NROY space. Should be the output of a previous evaluation of [history_match()], or contain the same fields.
@@ -75,7 +75,7 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
     }
     else {
       if (!(is.null(data_basis))){
-        if (!(nrow(data_basis$tBasis) == ell)){
+        if (!(nrow(data_basis$basis) == ell)){
           stop('Inconsistency between number of observations and size of field. Either provide observations for full field, or select indices of full field that correspond to the observations via obs_inds.')
         }
       }
@@ -248,14 +248,14 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
 #' Applies the decomposition from Salter & Williamson (2022), first calculating the constant term (difference between the observations and its basis representation), and adding the coefficient implausibility.
 #'
 #' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [Predict()] can be provided here.
-#' @param data_basis Object containing the basis used in emulation (`$tBasis`), of which the first q columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
-#' @param obs The observations z, a vector of length l. Should not be centered as this happens internally if required, according to `data_basis$EnsembleMean`.
+#' @param data_basis Object containing the basis used in emulation (`$basis`), of which the first q columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
+#' @param obs The observations z, a vector of length l. Should not be centered as this happens internally if required, according to `data_basis$ensemble_mean`.
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. In the case of l independent outputs, can be provided as a vector of length l. In the case of the multivariate implausibility, needs to be an lxl matrix.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
-#' @param obs_inds If the observation vector is a subset of the full output as contained in `data_basis$tBasis`, this selects the indices from the full output that correspond to observations. Defaults to `NULL`, which corresponds to all outputs observed.
+#' @param obs_inds If the observation vector is a subset of the full output as contained in `data_basis$basis`, this selects the indices from the full output that correspond to observations. Defaults to `NULL`, which corresponds to all outputs observed.
 #' @param weightinv If not NULL, the inverse of W = var_err + var_disc, used for projection
 #' @param basis_uncertainty Whether to include the variance from deleted basis vectors. Defaults to `TRUE`.
-#' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \ell degrees of freedom.
+#' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with $\ell$ degrees of freedom.
 #' 
 #' @returns \item{impl}{Vector of implausibilities corresponding to the rows of Expectation and Variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
@@ -270,7 +270,7 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
   
   n <- nrow(Expectation) # number of prediction points
   q <- ncol(Expectation) # number of emulated vectors
-  Basis <- data_basis$tBasis[,1:q]
+  Basis <- data_basis$basis[,1:q]
   ell <- nrow(Basis)
 
   if (!(q == ncol(Variance))){
@@ -288,7 +288,7 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
   }
   
   # Centre the observations (if data_basis was centred)
-  obs <- obs - data_basis$EnsembleMean[obs_inds]
+  obs <- obs - data_basis$ensemble_mean[obs_inds]
   
   # If provided single variance(s), assume iid
   if (length(obs_var) == 1){
@@ -352,12 +352,12 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
   # A faster implementation, if the full basis is still relatively small, and we are not considering a large number of points
   # if (basis_uncertainty == TRUE){
   #   # These need to be projected in the same way that the emulated coefficients were
-  #   BasMinusQ <- data_basis$tBasis[,-(1:q)]
-  #   DeletedCoeffs <- Project(data_basis$CentredField, BasMinusQ)
+  #   BasMinusQ <- data_basis$basis[,-(1:q)]
+  #   DeletedCoeffs <- project(data_basis$centred_field, BasMinusQ)
   #   EstVar <- apply(DeletedCoeffs, 2, var) # vector of variances for deleted vectors
   #   
   #   # Re-define basis as full basis
-  #   Basis <- data_basis$tBasis
+  #   Basis <- data_basis$basis
   #   
   #   # Append columns of zeros to expectation to represent unemulated directions
   #   Expectation <- cbind(Expectation, matrix(0, ns, ncol(Basis) - q))
@@ -370,7 +370,7 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
   
   # Project observations onto basis if required
   if (length(obs) == length(obs_inds)){
-    ObsProj <- Project(obs, Basis[obs_inds,], weightinv = weightinv)
+    ObsProj <- project(obs, Basis[obs_inds,], weightinv = weightinv)
   }
   
   # Project variance matrices onto basis if required
@@ -401,7 +401,7 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
 #' Calculates the implausibility (for the \ell-dimensional field) for a set of predictions (expectations, variances) for each output.
 #'
 #' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the emulated outputs. The output of [Predict()] can be provided here.
-#' @param obs The observations z, a vector of length l. Should not be centered as this happens internally if required, according to `data_basis$EnsembleMean`.
+#' @param obs The observations z, a vector of length l. Should not be centered as this happens internally if required, according to `data_basis$ensemble_mean`.
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. In the case of l independent outputs, can be provided as a vector of length l. In the case of the multivariate implausibility, needs to be an lxl matrix.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
 #' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \ell degrees of freedom.
@@ -487,9 +487,6 @@ impl_field_ind <- function(predictions, obs, obs_var, disc_var = 0, threshold = 
               NROY = nroy, 
               inNROY = inNROY))
 }
-
-
-
 
 
 
@@ -732,8 +729,8 @@ SetDiscrepancy <- function(basis, q, obs, level = 0.95, weightinv = NULL){
 #' 
 #' @export
 discarded_basis_var <- function(data_basis, q = 1, weightinv = NULL){
-  BasMinusQ <- data_basis$tBasis[,-(1:q)]
-  DeletedCoeffs <- Project(data_basis$CentredField, BasMinusQ, weightinv)
+  BasMinusQ <- data_basis$basis[,-(1:q)]
+  DeletedCoeffs <- project(data_basis$centred_field, BasMinusQ, weightinv)
   EstVar <- apply(DeletedCoeffs, 2, stats::var)
   DeletedBasisVar <- BasMinusQ %*% diag(EstVar) %*% t(BasMinusQ)
   return(DeletedBasisVar)
@@ -855,7 +852,7 @@ impl_field_recon <- function(predictions, data_basis, obs, obs_var, disc_var = 0
   
   n <- nrow(Expectation)
   q <- ncol(Expectation)
-  ell <- nrow(data_basis$tBasis)
+  ell <- nrow(data_basis$basis)
   
   if (!(q == ncol(Variance))){
     stop('Incorrect number of columns in Variance')
@@ -882,8 +879,8 @@ impl_field_recon <- function(predictions, data_basis, obs, obs_var, disc_var = 0
   
   Impl <- rep(NA, n)
   for (i in 1:n){
-    recon_mean <- recon(Expectation[i,], data_basis$tBasis[,1:q]) + data_basis$EnsembleMean
-    recon_var <- data_basis$tBasis[,1:q] %*% diag(Variance[i,]) %*% t(data_basis$tBasis[,1:q])
+    recon_mean <- recon(Expectation[i,], data_basis$basis[,1:q]) + data_basis$ensemble_mean
+    recon_var <- data_basis$basis[,1:q] %*% diag(Variance[i,]) %*% t(data_basis$basis[,1:q])
     Impl[i] <- t(obs - recon_mean) %*% solve(recon_var + obs_var + disc_var + BasisVar) %*% c(obs - recon_mean)
   }
   
