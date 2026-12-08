@@ -71,7 +71,6 @@ plot_basis <- function(data_basis, q = 9, output_inds = NULL){
       facet_wrap(vars(.data$Vector)) +
       labs(x = input_names[1], y = input_names[2]) +
       ggplot2::scale_fill_gradient2(low = 'blue', mid = 'white', high = 'red') +
-      #viridis::scale_fill_viridis() +
       theme_bw()
   }
   
@@ -971,10 +970,13 @@ plot_recon_error <- function(data_basis, obs, qmax = NULL, ...){
 #' @returns Plot.
 #' 
 #' @export
-plot_explained <- function(data_basis, type = 'cumulative', ...){
+plot_explained <- function(data_basis, type = 'cumulative', q = NULL, ...){
   
-  n <- ncol(data_basis$basis)
-  vars <- var_explained(data_basis$basis[,1:k], q = n, ...)
+  if (is.null(q)){
+    q <- ncol(data_basis$basis)
+  }
+ 
+  vars <- var_explained(data_basis, q = q, ...)
   
   if (type == 'cumulative'){
     plot <- ggplot(vars, aes(x = .data$q, y = .data$Total)) +
