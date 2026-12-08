@@ -66,13 +66,12 @@ plot_basis <- function(data_basis, q = 9, output_inds = NULL){
                             Vector = rep(1:q, each = length(output_inds)),
                             Weight = c(data_basis$basis[output_inds,1:q]))
     
-    point_size <- ifelse(length(output_inds) >= 1000 & q > 3, 0.25, 0.75)
-    
-    plot <- ggplot(plot_data, aes(.data$Input1, .data$Input2, col = .data$Weight)) +
-      geom_point(size = point_size) +
+    plot <- ggplot(plot_data, aes(.data$Input1, .data$Input2, fill = .data$Weight)) +
+      geom_tile() +
       facet_wrap(vars(.data$Vector)) +
       labs(x = input_names[1], y = input_names[2]) +
-      viridis::scale_colour_viridis() +
+      ggplot2::scale_fill_gradient2(low = 'blue', mid = 'white', high = 'red') +
+      #viridis::scale_fill_viridis() +
       theme_bw()
   }
   
@@ -276,13 +275,11 @@ plot_data <- function(data, output_grid = NULL, add_mean = TRUE, data_inds = NUL
       plot_data$Run <- 'Mean'
     }
     
-    point_size <- ifelse(length(output_inds) >= 1000 & length(data_inds) > 3, 0.25, 0.75)
-    
-    plot <- ggplot(plot_data, aes(x = .data$Input1, y = .data$Input2, col = .data$Output)) +
-      geom_point(size = point_size) +
-      labs(x = input_names) +
+    plot <- ggplot(plot_data, aes(x = .data$Input1, y = .data$Input2, fill = .data$Output)) +
+      geom_tile() +
+      labs(x = input_names[1], y = input_names[2]) +
       facet_wrap(vars(.data$Run), scales = 'fixed') +
-      viridis::scale_colour_viridis() +
+      viridis::scale_fill_viridis() +
       theme_bw()
   }
   
@@ -299,7 +296,7 @@ plot_data <- function(data, output_grid = NULL, add_mean = TRUE, data_inds = NUL
     
     plot <- ggplot(plot_data, aes(x = .data$Input, y = .data$Output, linetype = as.factor(.data$Run), col = .data$Colour)) +
       geom_line() +
-      labs(x = input_names) +
+      labs(x = input_names[1], y = input_names[2]) +
       scale_linetype_manual(values = rep(1, length(data_inds)), guide = 'none') +
       facet_wrap(vars(.data$Variable)) +
       theme_bw()
@@ -482,11 +479,9 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
                               Output = c(recons) + mu,
                               Run = rep(data_inds, each = ell))
       
-      point_size <- ifelse(ell >= 1000 & length(data_inds) > 3, 0.25, 0.75)
-      
-      plot <- ggplot(plot_data, aes(x = .data$Input1, y = .data$Input2, col = .data$Output)) + 
-        geom_point(size = point_size) +
-        viridis::scale_colour_viridis() +
+      plot <- ggplot(plot_data, aes(x = .data$Input1, y = .data$Input2, fill = .data$Output)) + 
+        geom_tile() +
+        viridis::scale_fill_viridis() +
         facet_wrap(vars(.data$Run), scales = 'fixed') +
         theme_bw() +
         labs(x = input_names[1], y = input_names[2])
@@ -498,11 +493,9 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
                               Residual = c(fields - recons),
                               Run = rep(data_inds, each = ell))
       
-      point_size <- ifelse(ell >= 1000 & length(data_inds) > 3, 0.25, 0.75)
-      
-      plot <- ggplot(plot_data, aes(x = .data$Input1, y = .data$Input2, col = .data$Residual)) + 
-        geom_point(size = point_size) +
-        ggplot2::scale_colour_gradient2(low = 'blue', mid = 'white', high = 'red') +
+      plot <- ggplot(plot_data, aes(x = .data$Input1, y = .data$Input2, fill = .data$Residual)) + 
+        geom_tile() +
+        ggplot2::scale_fill_gradient2(low = 'blue', mid = 'white', high = 'red') +
         facet_wrap(vars(.data$Run), scales = 'fixed') +
         theme_bw() +
         labs(x = input_names[1], y = input_names[2])
@@ -901,6 +894,10 @@ plot_pair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obs_var 
   
   if (is.null(col)){
     plot <- plot + scale_colour_discrete(guide = 'none')
+  }
+  
+  else if (scale_type(plot_data$col) == 'discrete') {
+    plot <- plot + viridis::scale_colour_viridis(discrete = TRUE)
   }
   
   else {
