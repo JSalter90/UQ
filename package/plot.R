@@ -48,11 +48,11 @@ plot_basis <- function(data_basis, q = 9, output_inds = NULL){
   }
 
   if (length(input_names) == 1){
-    plot_data <- data.frame(Input = input_values,
-                            Vector = rep(1:q, each = length(output_inds)),
-                            Weight = c(data_basis$basis[output_inds,1:q]))
+    plot_df <- data.frame(Input = input_values,
+                          Vector = rep(1:q, each = length(output_inds)),
+                          Weight = c(data_basis$basis[output_inds,1:q]))
     
-    plot <- ggplot(plot_data, aes(x = .data$Input, y = .data$Weight)) +
+    plot <- ggplot(plot_df, aes(x = .data$Input, y = .data$Weight)) +
       geom_line() +
       facet_wrap(vars(.data$Vector)) +
       labs(x = input_names) +
@@ -61,12 +61,12 @@ plot_basis <- function(data_basis, q = 9, output_inds = NULL){
   }
   
   else if (length(input_names) == 2 & !multi_var){
-    plot_data <- data.frame(Input1 = input_values[,1],
-                            Input2 = input_values[,2],
-                            Vector = rep(1:q, each = length(output_inds)),
-                            Weight = c(data_basis$basis[output_inds,1:q]))
+    plot_df <- data.frame(Input1 = input_values[,1],
+                          Input2 = input_values[,2],
+                          Vector = rep(1:q, each = length(output_inds)),
+                          Weight = c(data_basis$basis[output_inds,1:q]))
     
-    plot <- ggplot(plot_data, aes(.data$Input1, .data$Input2, fill = .data$Weight)) +
+    plot <- ggplot(plot_df, aes(.data$Input1, .data$Input2, fill = .data$Weight)) +
       geom_tile() +
       facet_wrap(vars(.data$Vector)) +
       labs(x = input_names[1], y = input_names[2]) +
@@ -75,12 +75,12 @@ plot_basis <- function(data_basis, q = 9, output_inds = NULL){
   }
   
   else if (length(input_names) == 2 & multi_var){
-    plot_data <- data.frame(Input = input_values[,1],
-                            Variable = input_values[,2],
-                            Vector = rep(1:q, each = length(output_inds)),
-                            Weight = c(data_basis$basis[output_inds,1:q]))
+    plot_df <- data.frame(Input = input_values[,1],
+                          Variable = input_values[,2],
+                          Vector = rep(1:q, each = length(output_inds)),
+                          Weight = c(data_basis$basis[output_inds,1:q]))
     
-    plot <- ggplot(plot_data, aes(.data$Input, .data$Weight)) +
+    plot <- ggplot(plot_df, aes(.data$Input, .data$Weight)) +
       geom_line() +
       facet_grid(.data$Variable ~ .data$Vector) +
       labs(x = input_names[1]) +
@@ -224,16 +224,16 @@ plot_data <- function(data, output_grid = NULL, add_mean = TRUE, data_inds = NUL
   }
 
   if (length(input_names) == 1){
-    plot_data <- data.frame(Input = input_values,
-                            Output = c(SimOutput[output_inds,data_inds] + mu),
-                            Run = rep(data_inds, each = length(output_inds)),
-                            Colour = rep(col_vec, each = length(output_inds)))
+    plot_df <- data.frame(Input = input_values,
+                          Output = c(SimOutput[output_inds,data_inds] + mu),
+                          Run = rep(data_inds, each = length(output_inds)),
+                          Colour = rep(col_vec, each = length(output_inds)))
     
     if (mean_only){
-      plot_data$Run <- 'Mean'
+      plot_df$Run <- 'Mean'
     }
     
-    plot <- ggplot(plot_data, aes(x = .data$Input, y = .data$Output, linetype = as.factor(.data$Run), col = .data$Colour)) +
+    plot <- ggplot(plot_df, aes(x = .data$Input, y = .data$Output, linetype = as.factor(.data$Run), col = .data$Colour)) +
       geom_line() +
       labs(x = input_names) +
       scale_linetype_manual(values = rep(1, length(data_inds)), guide = 'none') +
@@ -265,16 +265,16 @@ plot_data <- function(data, output_grid = NULL, add_mean = TRUE, data_inds = NUL
   }
   
   else if (length(input_names) == 2 & !multi_var){
-    plot_data <- data.frame(Input1 = input_values[,1],
-                            Input2 = input_values[,2],
-                            Output = c(SimOutput[output_inds,data_inds] + mu),
-                            Run = rep(data_inds, each = length(output_inds)))
+    plot_df <- data.frame(Input1 = input_values[,1],
+                          Input2 = input_values[,2],
+                          Output = c(SimOutput[output_inds,data_inds] + mu),
+                          Run = rep(data_inds, each = length(output_inds)))
     
     if (mean_only){
-      plot_data$Run <- 'Mean'
+      plot_df$Run <- 'Mean'
     }
     
-    plot <- ggplot(plot_data, aes(x = .data$Input1, y = .data$Input2, fill = .data$Output)) +
+    plot <- ggplot(plot_df, aes(x = .data$Input1, y = .data$Input2, fill = .data$Output)) +
       geom_tile() +
       labs(x = input_names[1], y = input_names[2]) +
       facet_wrap(vars(.data$Run), scales = 'fixed') +
@@ -283,17 +283,17 @@ plot_data <- function(data, output_grid = NULL, add_mean = TRUE, data_inds = NUL
   }
   
   else if (length(input_names) == 2 & multi_var){
-    plot_data <- data.frame(Input = input_values[,1],
-                            Variable = input_values[,2],
-                            Output = c(SimOutput[output_inds,data_inds] + mu),
-                            Run = rep(data_inds, each = length(output_inds)),
-                            Colour = rep(col_vec, each = length(output_inds)))
+    plot_df <- data.frame(Input = input_values[,1],
+                          Variable = input_values[,2],
+                          Output = c(SimOutput[output_inds,data_inds] + mu),
+                          Run = rep(data_inds, each = length(output_inds)),
+                          Colour = rep(col_vec, each = length(output_inds)))
     
     if (mean_only){
-      plot_data$Run <- 'Mean'
+      plot_df$Run <- 'Mean'
     }
     
-    plot <- ggplot(plot_data, aes(x = .data$Input, y = .data$Output, linetype = as.factor(.data$Run), col = .data$Colour)) +
+    plot <- ggplot(plot_df, aes(x = .data$Input, y = .data$Output, linetype = as.factor(.data$Run), col = .data$Colour)) +
       geom_line() +
       labs(x = input_names[1], y = input_names[2]) +
       scale_linetype_manual(values = rep(1, length(data_inds)), guide = 'none') +
@@ -444,12 +444,12 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
   
   if (length(input_names) == 1){
     if (!(residual)){
-      plot_data <- data.frame(Input = input_values, 
-                              Output = c(c(recons) + mu, c(fields) + mu),
-                              Type = rep(c('Recon', 'Simulator'), each = ell*length(data_inds)),
-                              Run = rep(data_inds, each = ell))
+      plot_df <- data.frame(Input = input_values, 
+                            Output = c(c(recons) + mu, c(fields) + mu),
+                            Type = rep(c('Recon', 'Simulator'), each = ell*length(data_inds)),
+                            Run = rep(data_inds, each = ell))
       
-      plot <- ggplot(plot_data, aes(.data$Input, .data$Output, col = .data$Type)) + 
+      plot <- ggplot(plot_df, aes(.data$Input, .data$Output, col = .data$Type)) + 
         geom_line(linewidth = 1) +
         scale_colour_manual(values = c('red', 'black')) +
         facet_wrap(vars(.data$Run)) +
@@ -458,11 +458,11 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
     }
     
     if (residual){
-      plot_data <- data.frame(Input = input_values, 
-                              Residual = c(fields - recons),
-                              Run = rep(data_inds, each = ell))
+      plot_df <- data.frame(Input = input_values, 
+                            Residual = c(fields - recons),
+                            Run = rep(data_inds, each = ell))
       
-      plot <- ggplot(plot_data, aes(.data$Input, .data$Residual)) + 
+      plot <- ggplot(plot_df, aes(.data$Input, .data$Residual)) + 
         geom_line(col = 'red', linewidth = 1) +
         facet_wrap(vars(.data$Run)) +
         theme_bw() +
@@ -473,12 +473,12 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
   
   else if (length(input_names) == 2 & !multi_var){
     if (!(residual)){
-      plot_data <- data.frame(Input1 = input_values[,1],
-                              Input2 = input_values[,2],
-                              Output = c(recons) + mu,
-                              Run = rep(data_inds, each = ell))
+      plot_df <- data.frame(Input1 = input_values[,1],
+                            Input2 = input_values[,2],
+                            Output = c(recons) + mu,
+                            Run = rep(data_inds, each = ell))
       
-      plot <- ggplot(plot_data, aes(x = .data$Input1, y = .data$Input2, fill = .data$Output)) + 
+      plot <- ggplot(plot_df, aes(x = .data$Input1, y = .data$Input2, fill = .data$Output)) + 
         geom_tile() +
         viridis::scale_fill_viridis() +
         facet_wrap(vars(.data$Run), scales = 'fixed') +
@@ -487,12 +487,12 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
     }
     
     if (residual){
-      plot_data <- data.frame(Input1 = input_values[,1],
-                              Input2 = input_values[,2],
-                              Residual = c(fields - recons),
-                              Run = rep(data_inds, each = ell))
+      plot_df <- data.frame(Input1 = input_values[,1],
+                            Input2 = input_values[,2],
+                            Residual = c(fields - recons),
+                            Run = rep(data_inds, each = ell))
       
-      plot <- ggplot(plot_data, aes(x = .data$Input1, y = .data$Input2, fill = .data$Residual)) + 
+      plot <- ggplot(plot_df, aes(x = .data$Input1, y = .data$Input2, fill = .data$Residual)) + 
         geom_tile() +
         ggplot2::scale_fill_gradient2(low = 'blue', mid = 'white', high = 'red') +
         facet_wrap(vars(.data$Run), scales = 'fixed') +
@@ -504,13 +504,13 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
   
   else if (length(input_names) == 2 & multi_var){
     if (!(residual)){
-      plot_data <- data.frame(Input = input_values[,1],
-                              Variable = input_values[,2],
-                              Output = c(c(recons) + mu, c(fields) + mu),
-                              Type = rep(c('Recon', 'Simulator'), each = ell*length(data_inds)),
-                              Run = rep(data_inds, each = ell))
+      plot_df <- data.frame(Input = input_values[,1],
+                            Variable = input_values[,2],
+                            Output = c(c(recons) + mu, c(fields) + mu),
+                            Type = rep(c('Recon', 'Simulator'), each = ell*length(data_inds)),
+                            Run = rep(data_inds, each = ell))
       
-      plot <- ggplot(plot_data, aes(.data$Input, .data$Output, col = .data$Type)) + 
+      plot <- ggplot(plot_df, aes(.data$Input, .data$Output, col = .data$Type)) + 
         geom_line(linewidth = 1) +
         scale_colour_manual(values = c('red', 'black')) +
         facet_grid(.data$Variable ~ .data$Run) +
@@ -519,12 +519,12 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
     }
     
     if (residual){
-      plot_data <- data.frame(Input = input_values[,1],
-                              Variable = input_values[,2],
-                              Residual = c(fields - recons),
-                              Run = rep(data_inds, each = ell))
+      plot_df <- data.frame(Input = input_values[,1],
+                            Variable = input_values[,2],
+                            Residual = c(fields - recons),
+                            Run = rep(data_inds, each = ell))
       
-      plot <- ggplot(plot_data, aes(.data$Input, .data$Residual)) + 
+      plot <- ggplot(plot_df, aes(.data$Input, .data$Residual)) + 
         geom_line(col = 'red', linewidth = 1) +
         facet_grid(.data$Variable ~ .data$Run) +
         theme_bw() +
@@ -679,9 +679,9 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
   }
   
   if (length(input_names) == 1){
-    plot_data <- process_samples(samples, input_values, input_names, multi_var = FALSE, output_inds, ns, data_inds, interval, sample_inds)
+    plot_df <- process_samples(samples, input_values, input_names, multi_var = FALSE, output_inds, ns, data_inds, interval, sample_inds)
     
-    plot <- ggplot(plot_data, aes(.data$Input, .data$Output, linetype = .data$Type, linewidth = as.factor(.data$s), col = .data$Type)) + 
+    plot <- ggplot(plot_df, aes(.data$Input, .data$Output, linetype = .data$Type, linewidth = as.factor(.data$s), col = .data$Type)) + 
       geom_line() +
       scale_linetype_manual(values = c(1, 1, 2)) +
       scale_linewidth_manual(values = c(rep(0.5,length(sample_inds)), 1, 1, 1), guide = 'none') +
@@ -698,7 +698,7 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
     if (!(is.null(truth))){
       truth_data <- data.frame(Input = input_values, 
                                Output = c(truth), 
-                               s = max(plot_data$s)-2,
+                               s = max(plot_df$s)-2,
                                Run = rep(data_inds, each = length(output_inds)),
                                Type = 'Simulator')
 
@@ -712,7 +712,7 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
     if (!(is.null(obs))){
       obs_data <- data.frame(Input = input_values[,1], 
                              Output = c(obs), 
-                             s = max(plot_data$s)-2,
+                             s = max(plot_df$s)-2,
                              Run = rep(data_inds, each = length(output_inds)),
                              Type = 'Observation')
       plot <- plot + 
@@ -738,9 +738,9 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
   }
   
   else if (length(input_names) == 2 & multi_var){
-    plot_data <- process_samples(samples, input_values, input_names, multi_var, output_inds, ns, data_inds, interval, sample_inds)
+    plot_df <- process_samples(samples, input_values, input_names, multi_var, output_inds, ns, data_inds, interval, sample_inds)
 
-    plot <- ggplot(plot_data, aes(.data$Input, .data$Output, linetype = .data$Type, linewidth = as.factor(.data$s), col = .data$Type)) + 
+    plot <- ggplot(plot_df, aes(.data$Input, .data$Output, linetype = .data$Type, linewidth = as.factor(.data$s), col = .data$Type)) + 
       geom_line() +
       scale_linetype_manual(values = c(1, 1, 2)) +
       scale_linewidth_manual(values = c(rep(0.5,length(sample_inds)), 1, 1, 1), guide = 'none') +
@@ -762,7 +762,7 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
       truth_data <- data.frame(Input = input_values[,1], 
                                Variable = input_values[,2], 
                                Output = c(truth), 
-                               s = max(plot_data$s)-2,
+                               s = max(plot_df$s)-2,
                                Run = rep(data_inds, each = length(output_inds)),
                                Type = 'Simulator')
 
@@ -776,7 +776,7 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
       obs_data <- data.frame(Input = input_values[,1], 
                              Variable = input_values[,2], 
                              Output = c(obs), 
-                             s = max(plot_data$s)-2,
+                             s = max(plot_df$s)-2,
                              Run = rep(data_inds, each = length(output_inds)),
                              Type = 'Observation')
       
@@ -828,15 +828,15 @@ plot_pair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obs_var 
     y <- colnames(data)[2]
   }
 
-  plot_data <- data.frame(x = data[,x],
-                          y = data[,y])
+  plot_df <- data.frame(x = data[,x],
+                        y = data[,y])
   
   if (!(is.null(col))){
-    plot_data$col <- data[,col]
+    plot_df$col <- data[,col]
   }
   
   else {
-    plot_data$col <- NA
+    plot_df$col <- NA
   }
   
   if (is.null(obs) & !(is.null(obs_var))){
@@ -852,13 +852,13 @@ plot_pair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obs_var 
     }
     
     if (all(c(x,y) %in% colnames(obs))){
-      plot_data_obs <- data.frame(x = obs[,x],
-                                  y = obs[,y])
+      plot_df_obs <- data.frame(x = obs[,x],
+                                y = obs[,y])
     }
     # If required names columns aren't present, assume 1st 2
     else {
-      plot_data_obs <- data.frame(x = obs[,1],
-                                  y = obs[,2])
+      plot_df_obs <- data.frame(x = obs[,1],
+                                y = obs[,2])
     }
   }
   
@@ -877,16 +877,16 @@ plot_pair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obs_var 
     }
     
     if (all(c(x,y) %in% colnames(obs_var))){
-      plot_data_var <- data.frame(x = obs_var[,x],
-                                  y = obs_var[,y])
+      plot_df_var <- data.frame(x = obs_var[,x],
+                                y = obs_var[,y])
     }
     else {
-      plot_data_var <- data.frame(x = obs_var[,1],
-                                  y = obs_var[,2])
+      plot_df_var <- data.frame(x = obs_var[,1],
+                                y = obs_var[,2])
     }
   }
   
-  plot <- ggplot(plot_data, aes(.data$x, .data$y, col = .data$col)) +
+  plot <- ggplot(plot_df, aes(.data$x, .data$y, col = .data$col)) +
     geom_point(size = 2) +
     labs(x = x, y = y, col = col) +
     theme_bw()
@@ -895,7 +895,7 @@ plot_pair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obs_var 
     plot <- plot + scale_colour_discrete(guide = 'none')
   }
   
-  else if (scale_type(plot_data$col) == 'discrete') {
+  else if (scale_type(plot_df$col) == 'discrete') {
     plot <- plot + viridis::scale_colour_viridis(discrete = TRUE)
   }
   
@@ -904,15 +904,15 @@ plot_pair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obs_var 
   }
   
   if (!(is.null(obs))){
-    plot <- plot + geom_point(data = plot_data_obs, col = 'red', size = 4, shape = 17)
+    plot <- plot + geom_point(data = plot_df_obs, col = 'red', size = 4, shape = 17)
   }
   
   if (!(is.null(obs_var))){
     plot <- plot +
-      geom_vline(aes(xintercept = as.numeric(plot_data_obs$x) + stats::qnorm(interval[1])*as.numeric(sqrt(plot_data_var$x))), linetype = 'dashed', alpha = 0.5) +
-      geom_vline(aes(xintercept = as.numeric(plot_data_obs$x) + stats::qnorm(interval[2])*as.numeric(sqrt(plot_data_var$x))), linetype = 'dashed', alpha = 0.5) +
-      geom_hline(aes(yintercept = as.numeric(plot_data_obs$y) + stats::qnorm(interval[1])*as.numeric(sqrt(plot_data_var$y))), linetype = 'dashed', alpha = 0.5) +
-      geom_hline(aes(yintercept = as.numeric(plot_data_obs$y) + stats::qnorm(interval[2])*as.numeric(sqrt(plot_data_var$y))), linetype = 'dashed', alpha = 0.5)
+      geom_vline(aes(xintercept = as.numeric(plot_df_obs$x) + stats::qnorm(interval[1])*as.numeric(sqrt(plot_df_var$x))), linetype = 'dashed', alpha = 0.5) +
+      geom_vline(aes(xintercept = as.numeric(plot_df_obs$x) + stats::qnorm(interval[2])*as.numeric(sqrt(plot_df_var$x))), linetype = 'dashed', alpha = 0.5) +
+      geom_hline(aes(yintercept = as.numeric(plot_df_obs$y) + stats::qnorm(interval[1])*as.numeric(sqrt(plot_df_var$y))), linetype = 'dashed', alpha = 0.5) +
+      geom_hline(aes(yintercept = as.numeric(plot_df_obs$y) + stats::qnorm(interval[2])*as.numeric(sqrt(plot_df_var$y))), linetype = 'dashed', alpha = 0.5)
   }
   
   return(plot)
@@ -1052,13 +1052,13 @@ plot_predictions <- function(predictions, design = NULL, inputs = NULL, output_i
     stop('Chosen output index too large. Please select a valid output')
   }
   
-  plot_data <- data.frame(design[,inputs], 
-                          Mean = predictions$Expectation[,output_ind], 
-                          Variance = predictions$Variance[,output_ind])
-  colnames(plot_data)[1:2] <- c('x', 'y')
+  plot_df <- data.frame(design[,inputs], 
+                        Mean = predictions$Expectation[,output_ind], 
+                        Variance = predictions$Variance[,output_ind])
+  colnames(plot_df)[1:2] <- c('x', 'y')
   
   if (plots %in% c('both', 'mean')){
-    plot1 <- ggplot(plot_data, aes(x, y, col = Mean)) +
+    plot1 <- ggplot(plot_df, aes(x, y, col = Mean)) +
       geom_point() +
       scale_colour_viridis_c() +
       theme_bw() +
@@ -1066,7 +1066,7 @@ plot_predictions <- function(predictions, design = NULL, inputs = NULL, output_i
   }
   
   if (plots %in% c('both', 'var')){
-    plot2 <- ggplot(plot_data, aes(x, y, col = Variance)) +
+    plot2 <- ggplot(plot_df, aes(x, y, col = Variance)) +
       geom_point() +
       scale_colour_viridis_c(option = 'A') +
       theme_bw() +
@@ -1228,46 +1228,46 @@ plot_NROY <- function(design, k = NULL, NROY = NULL, impl = NULL, truth = NULL){
 process_samples <- function(samples, input_values, input_names, multi_var, output_inds, ns, data_inds, interval, sample_inds){
   
   if (length(input_names) == 1){
-    plot_data <- data.frame(Input = input_values,
-                            Output = c(samples), 
-                            s = rep(1:ns, each = length(output_inds)),
-                            Run = rep(data_inds, each = length(output_inds)*ns),
-                            Type = 'Samples')
+    plot_df <- data.frame(Input = input_values,
+                          Output = c(samples), 
+                          s = rep(1:ns, each = length(output_inds)),
+                          Run = rep(data_inds, each = length(output_inds)*ns),
+                          Type = 'Samples')
     
     # Calculate summaries using all samples
-    plot_data_summary <- rbind(data.frame(stats::aggregate(Output ~ Input + Run, plot_data, mean), Type = 'Mean'),
-                               data.frame(stats::aggregate(Output ~ Input + Run, plot_data, stats::quantile, probs = interval[1]), Type = 'Lower'),
-                               data.frame(stats::aggregate(Output ~ Input + Run, plot_data, stats::quantile, probs = interval[2]), Type = 'Upper'))
+    plot_df_summary <- rbind(data.frame(stats::aggregate(Output ~ Input + Run, plot_df, mean), Type = 'Mean'),
+                             data.frame(stats::aggregate(Output ~ Input + Run, plot_df, stats::quantile, probs = interval[1]), Type = 'Lower'),
+                             data.frame(stats::aggregate(Output ~ Input + Run, plot_df, stats::quantile, probs = interval[2]), Type = 'Upper'))
     
   }
   
   if (length(input_names) == 2 & multi_var){
-    plot_data <- data.frame(Input = input_values[,1],
-                            Variable = input_values[,2],
-                            Output = c(samples), 
-                            s = rep(1:ns, each = length(output_inds)),
-                            Run = rep(data_inds, each = length(output_inds)*ns),
-                            Type = 'Samples')
+    plot_df <- data.frame(Input = input_values[,1],
+                          Variable = input_values[,2],
+                          Output = c(samples), 
+                          s = rep(1:ns, each = length(output_inds)),
+                          Run = rep(data_inds, each = length(output_inds)*ns),
+                          Type = 'Samples')
     
-    plot_data_summary <- rbind(data.frame(stats::aggregate(Output ~ Input + Variable + Run, plot_data, mean), Type = 'Mean'),
-                               data.frame(stats::aggregate(Output ~ Input + Variable + Run, plot_data, stats::quantile, probs = interval[1]), Type = 'Lower'),
-                               data.frame(stats::aggregate(Output ~ Input + Variable + Run, plot_data, stats::quantile, probs = interval[2]), Type = 'Upper'))
+    plot_df_summary <- rbind(data.frame(stats::aggregate(Output ~ Input + Variable + Run, plot_df, mean), Type = 'Mean'),
+                             data.frame(stats::aggregate(Output ~ Input + Variable + Run, plot_df, stats::quantile, probs = interval[1]), Type = 'Lower'),
+                             data.frame(stats::aggregate(Output ~ Input + Variable + Run, plot_df, stats::quantile, probs = interval[2]), Type = 'Upper'))
   }
   
-  plot_data_summary$s <- max(plot_data$s)+1
-  plot_data_summary$s[which(plot_data_summary$Type == 'Lower')] <- max(plot_data$s)+2 # to allow to set different linetype
-  plot_data_summary$s[which(plot_data_summary$Type == 'Upper')] <- max(plot_data$s)+3 # to allow to set different linetype
-  plot_data_summary$Type[which(plot_data_summary$Type %in% c('Lower','Upper'))] <- paste0(100*diff(interval), '%')
-  plot_data_summary <- plot_data_summary[,colnames(plot_data)]
+  plot_df_summary$s <- max(plot_df$s)+1
+  plot_df_summary$s[which(plot_df_summary$Type == 'Lower')] <- max(plot_df$s)+2 # to allow to set different linetype
+  plot_df_summary$s[which(plot_df_summary$Type == 'Upper')] <- max(plot_df$s)+3 # to allow to set different linetype
+  plot_df_summary$Type[which(plot_df_summary$Type %in% c('Lower','Upper'))] <- paste0(100*diff(interval), '%')
+  plot_df_summary <- plot_df_summary[,colnames(plot_df)]
   
   # Filter out unneeded samples
-  plot_data <- subset(plot_data, s %in% sample_inds)
+  plot_df <- subset(plot_df, s %in% sample_inds)
   
   # Combine summaries with samples
-  plot_data <- rbind(plot_data, plot_data_summary)
-  plot_data$Type <- factor(plot_data$Type, levels = c('Samples', 'Mean', paste0(100*diff(interval), '%')))
+  plot_df <- rbind(plot_df, plot_df_summary)
+  plot_df$Type <- factor(plot_df$Type, levels = c('Samples', 'Mean', paste0(100*diff(interval), '%')))
   
-  return(plot_data)
+  return(plot_df)
 }
 
 
