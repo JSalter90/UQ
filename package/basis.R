@@ -9,10 +9,10 @@
 #' @param data a matrix containing individual fields in the columns (i.e. the matrix has dimension lxn)
 #' @param weightinv the inverse of lxl positive definite weight matrix W. If NULL, the identity matrix is used
 #' @param centre_data if TRUE, centres the data prior to calculating the basis
-#' @param StoreEigen if TRUE, stores Q, lambda from eigendecomposition of W (in order to make later calculations more efficient)
 #' @param W 
 #' @param coeffs 
-#' @param output_grid 
+#' @param output_grid
+#' @param store_eigen if TRUE, stores Q, lambda from eigendecomposition of W (in order to make later calculations more efficient)
 #'
 #' @returns \item{basis}{The (weighted) SVD basis of the centred ensemble if centre_data = TRUE, of the original data otherwise}
 #' \item{centred_field}{The centred data if centre_data = TRUE, the original data otherwise.}
@@ -20,7 +20,7 @@
 #' \item{}
 #'
 #' @export
-create_data_basis <- function(data, weightinv = NULL, W = NULL, centre_data = TRUE, coeffs = TRUE, output_grid = NULL, StoreEigen = TRUE){
+create_data_basis <- function(data, weightinv = NULL, W = NULL, centre_data = TRUE, coeffs = TRUE, output_grid = NULL, store_eigen = TRUE){
   
   if (!(is.null(output_grid))){
     if (!(nrow(output_grid) == nrow(data))){
@@ -54,7 +54,7 @@ create_data_basis <- function(data, weightinv = NULL, W = NULL, centre_data = TR
       colnames(tCoeffs) <- paste0('C', 1:ncol(tCoeffs))
     }
 
-    if (StoreEigen & !(is.null(tSVD$Q))){
+    if (store_eigen & !(is.null(tSVD$Q))){
       Q <- tSVD$Q
       Lambda <- tSVD$Lambda
       return(list(basis = basis, centred_field = centred_field, ensemble_mean = ensemble_mean, coeffs = tCoeffs, Q = Q, Lambda = Lambda, output_grid = output_grid))
@@ -88,7 +88,7 @@ create_data_basis <- function(data, weightinv = NULL, W = NULL, centre_data = TR
       colnames(tCoeffs) <- paste0('C', 1:ncol(tCoeffs))
     }
     
-    if (StoreEigen){
+    if (store_eigen){
       return(list(basis = basis, centred_field = centred_field, ensemble_mean = ensemble_mean, coeffs = tCoeffs, Q = Q, Lambda = Lambda, Winv = Winv, output_grid = output_grid))
     }
     else {
@@ -105,21 +105,15 @@ create_data_basis <- function(data, weightinv = NULL, W = NULL, centre_data = TR
 #' @param design n x p matrix of inputs. Usually should already be scaled, and in the same order as the fields in data_basis
 #' @param data_basis Object created by [create_data_basis()], containing basis, centred fields, and other information
 #' @param q The number of basis vectors to project onto
-#' @param Noise Whether to include a noise vector (sometimes used in selection of the GP mean function)
 #' @param weightinv matrix to use for projection. By default, looks for this in data_basis, can be overwritten in the function arguments if desire a different weighted projection
 #' 
 #' @returns Inputs and outputs required for emulation
 #' 
-create_em_data <- function(design, data_basis, q = NULL, Noise = FALSE, weightinv = NULL, input_range = c(0,1)){
+create_em_data <- function(design, data_basis, q = NULL, weightinv = NULL, input_range = c(0,1)){
   if (q > ncol(data_basis$basis)){
     stop('q is higher than the number of basis vectors, reduce')
   }
 
-  if (Noise){
-    Noise <- stats::runif(nrow(design),input_range[1],input_range[2])
-    design <- cbind(design, Noise)
-  }
-  
   if (is.null(weightinv)){
     weightinv <- data_basis$Winv
   }
@@ -384,7 +378,7 @@ recon <- function(coeffs, basis){
 
 
 
-# Change naming, do we need to centre automatically?
+#### Change naming, do we need to centre automatically? ####
 
 #' Project and reconstruct a given field
 #'
@@ -514,17 +508,17 @@ errors <- function(basis, obs, weightinv=NULL){
 #'
 #' @param data_basis Object containing the basis `$basis`.
 #' @param q The first $q$ basis vectors to use
-#' @param Data The data to be explained
+#' @param data The data to be explained, if it's not `data_basis$centred_field`.
 #' @param ... Arguments to pass to `[var_single()]`
 #'
 #' @returns The proportion of variability in the data explained by each basis vector individually and cumulatively
 #'
 #' @export
-var_explained <- function(data_basis, q = 10, Data = NULL, ...){
+var_explained <- function(data_basis, q = 10, data = NULL, ...){
   
   # If don't provide different set of fields, assumes calculating variance explained across centred_field
-  if (is.null(Data)){
-    Data <- data_basis$centred_field
+  if (is.null(data)){
+    data <- data_basis$centred_field
   }
   
   if (q > ncol(data_basis$basis)){
@@ -533,7 +527,7 @@ var_explained <- function(data_basis, q = 10, Data = NULL, ...){
   
   vars <- rep(NA, q)
   for (i in 1:q){
-    vars[i] <- var_single(data_basis$basis[,i], Data, ...)
+    vars[i] <- var_single(data_basis$basis[,i], data, ...)
   }
   
   vars <- data.frame(q = 1:q,
@@ -613,7 +607,6 @@ var_single <- function(basis, data, weightinv = NULL, total_sum = NULL, psi = NU
 #' Finds the truncated basis that explains a set proportion of the variability in the data.
 #'
 #' @param basis Basis matrix
-#' @param data Data matrix
 #' @param vtot The total proportion of variability in the data to be explained by the truncated basis
 #' @param weightinv The inverse of W
 #'
