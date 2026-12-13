@@ -129,6 +129,10 @@ plot_data <- function(data, output_grid = NULL, add_mean = TRUE, data_inds = NUL
     n <- ncol(data)
     EnsMean <- apply(data, 1, mean)
     SimOutput <- data
+    # If want to plot centred, remove mean
+    if (!(add_mean)){
+      SimOutput <- SimOutput - EnsMean
+    }
     DB <- FALSE
   }
   
@@ -671,6 +675,11 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
   # If obs provided, select plotting inds
   if (!(is.null(obs))){
     obs <- obs[output_inds]
+    
+    # If add_mean = FALSE, centre
+    if (!(add_mean)){
+      obs <- obs - data_basis$ensemble_mean[output_inds]
+    }
   }
   
   # Flag for whether the 2nd dimension relates to grid values or multiple variables
@@ -1005,7 +1014,7 @@ plot_explained <- function(data_basis, type = 'cumulative', q = NULL, ...){
 #' 
 #' Plots 2D surface of emulator mean and variance across input space
 #'
-#' @param predictions Either the output of [history_match()], in which case it contains both `$Preds` and the corresponding `$design`, or a list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [Predict()] can be provided here.
+#' @param predictions Either the output of [history_match()], in which case it contains both `$preds` and the corresponding `$design`, or a list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [Predict()] can be provided here.
 #' @param design If `predictions` is the output of [Predict()], or similarly has only components `$Expectation` and `$Variance`, the corresponding set of inputs is required. Defaults to `NULL`, in which case it searches for a design in `predictions`.
 #' @param inputs Names of inputs to plot on the x and y axis respectively. Defaults to `NULL`, in which case the first two columns of the design are used.
 #' @param output_ind Which column of predictions to use. Defaults to `NULL`, in which case the first output is plotted.
@@ -1018,18 +1027,18 @@ plot_explained <- function(data_basis, type = 'cumulative', q = NULL, ...){
 plot_predictions <- function(predictions, design = NULL, inputs = NULL, output_ind = NULL, plots = 'both'){
   
   # Check whether predictions is output of history_match
-  if (!(is.null(predictions$Preds))){
+  if (!(is.null(predictions$preds))){
     design <- predictions$design
-    predictions <- predictions$Preds
+    predictions <- predictions$preds
   }
   
   # Otherwise assumes that predictions are output of Predict, and have $Expectation and $Variance
   if (is.null(predictions$Expectation)){
-    stop('Expected predictions to have component $Expectation or $Preds$Expectation')
+    stop('Expected predictions to have component $Expectation or $preds$Expectation')
   }
   
   if (is.null(predictions$Variance)){
-    stop('Expected predictions to have component $Variance or $Preds$Variance')
+    stop('Expected predictions to have component $Variance or $preds$Variance')
   }
   
   if (is.null(inputs)){
@@ -1219,6 +1228,43 @@ plot_NROY <- function(design, k = NULL, NROY = NULL, impl = NULL, truth = NULL){
   }
   return(plot)
 }
+
+
+
+#'
+#'
+#' Given emulator/predictions, reconstructs data and plots emulator (expectation) for a set of runs, perhaps predictions within an NROY space. Allows comparison between sets of runs.
+#'
+plot_nroy_samples <- function(data_basis = NULL, emulator = NULL, design = NULL, simulations = NULL, output_grid = NULL, obs = NULL){
+  
+  # Create samples
+  samps <- sample_basis_em(data_basis, emulator = emulator, design = design, return_all = FALSE)$mean
+  
+  # If other sets of simulations/predictions are provided, combine
+  # By default, assumes samps are the 'newest' / latest NROY, and so gives highest integer
+  if (!(is.null(simulations))){
+    samps <- cbind(simulations, samps)
+    col_vec <- c(rep(0, ncol(simulations)), rep(1, nrow(design)))
+  }
+  
+  else {
+    col_vec <- NULL
+  }
+  
+  # Find output_grid for plotting, else keep as NULL
+  if (is.null(output_grid)){
+    if (!(is.null(data_basis))){
+      output_grid <- data_basis$output_grid
+    }
+  }
+  
+  # Plot via plot_data
+  plot <- plot_data(samps, output_grid = output_grid, obs = obs, col_vec = as.factor(col_vec))
+  
+  return(plot)
+}
+
+
 
 
 
