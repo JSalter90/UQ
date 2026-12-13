@@ -280,7 +280,7 @@ fit_emulators <- function(em_data, method = 'rgasp', input = NULL, output = NULL
   }
   
   else {
-    stop("method not recognised, please provide a valid selection (see ?FitEmulator)")
+    stop("method not recognised, please provide a valid selection (see ?fit_emulator)")
   }
   
   return(ems)
@@ -857,22 +857,27 @@ Predict <- function(emulator, design){
 #' @param emulator A single emulator, usually fitted with [fit_emulators()] or calls of specific functions like [build_gasp()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulator.
 #'
-#' @returns Emulator expectatin and variance at each design point.
+#' @returns Emulator expectation and variance at each design point.
 #' 
 predict_single <- function(emulator, design){
   
   # Check whether all required inputs are contained in design
   if (any(!(emulator$inputs %in% colnames(design)))){
-    # extract which are missing
+    #### extract which are missing ####
     missing_inputs <- ...
     stop(paste('Required input ', missing_inputs, 'not found in design'))
   }
-  
-  
+
   if (emulator$method == 'rgasp'){
     preds <- predict_gasp(emulator, design)
     preds$Expectation <- preds$mean
     preds$Variance <- preds$sd^2
+  }
+  
+  else if (emulator$method == 'dgp-cat'){
+    preds <- predict_dgp(emulator, design)
+    preds$Expectation <- apply(preds$label, 1, mean)
+    preds$Variance <- apply(preds$label, 1, var)
   }
   
   else if (emulator$method %in% c('gp', 'dgp')){
@@ -1464,10 +1469,10 @@ leave_one_out_single <- function(emulator, interval = 0.95, by_index = FALSE, by
   }
   
   if (by_input){
-    plot_data <- data.frame(emulator$train_data[,-ncol(emulator$train_data)], as.data.frame(loo_preds))
-    plot_data$ind <- NULL
-    plot_data <- reshape2::melt(plot_data, id.vars = c('mean', 'lower', 'upper', 'truth', 'In95'))
-    plot2 <- ggplot(plot_data, aes(x = .data$value, y = .data$mean)) +
+    plot_df <- data.frame(emulator$train_data[,-ncol(emulator$train_data)], as.data.frame(loo_preds))
+    plot_df$ind <- NULL
+    plot_df <- reshape2::melt(plot_df, id.vars = c('mean', 'lower', 'upper', 'truth', 'In95'))
+    plot2 <- ggplot(plot_df, aes(x = .data$value, y = .data$mean)) +
       geom_errorbar(aes(ymin = .data$lower, ymax = .data$upper), col = cols[1]) +
       geom_point(col = cols[1]) +
       geom_point(aes(x = .data$value, y = .data$truth, col = .data$In95)) +
@@ -1591,13 +1596,13 @@ validate_summary <- function(emulator, design, data_basis, interval = 0.95, outp
     }
   }
   
-  plot_data <- data.frame(Mean = SamplesMean,
-                          Lower = SamplesLower,
-                          Upper = SamplesUpper,
-                          Truth = TruthMean)
+  plot_df <- data.frame(Mean = SamplesMean,
+                        Lower = SamplesLower,
+                        Upper = SamplesUpper,
+                        Truth = TruthMean)
   
-  plot_data$In95 <- plot_data$Truth >= plot_data$Lower & plot_data$Truth <= plot_data$Upper
-  perc_outside <- round(sum(plot_data$In95 == FALSE) / length(plot_data$In95) * 100, 1)
+  plot_df$In95 <- plot_df$Truth >= plot_df$Lower & plot_df$Truth <= plot_df$Upper
+  perc_outside <- round(sum(plot_df$In95 == FALSE) / length(plot_df$In95) * 100, 1)
   
   cols <- cols_validate
   # Ensuring good points still coloured green if no points outside
@@ -1606,8 +1611,8 @@ validate_summary <- function(emulator, design, data_basis, interval = 0.95, outp
   }
   
   if (by_index){
-    plot_data$ind <- 1:length(plot_data$Mean)
-    plot <- ggplot(plot_data, aes(.data$ind, .data$Mean)) +
+    plot_df$ind <- 1:length(plot_df$Mean)
+    plot <- ggplot(plot_df, aes(.data$ind, .data$Mean)) +
       geom_errorbar(aes(ymin = .data$Lower, ymax = .data$Upper), col = cols[1]) +
       geom_point(col = cols[1]) +
       geom_point(aes(x = .data$ind, y = .data$Truth, col = .data$In95)) +
@@ -1628,7 +1633,7 @@ validate_summary <- function(emulator, design, data_basis, interval = 0.95, outp
   }
   
   else {
-    plot <- ggplot(plot_data, aes(.data$Truth, .data$Mean, col = .data$In95)) +
+    plot <- ggplot(plot_df, aes(.data$Truth, .data$Mean, col = .data$In95)) +
       geom_errorbar(aes(ymin = .data$Lower, ymax = .data$Upper), col = cols[1]) +
       geom_point() +
       scale_colour_manual(values = c(cols[2:3])) +
