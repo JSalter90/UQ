@@ -555,7 +555,8 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
 #' 
 #' Where available, the true simulator output can be overlaid on each prediction panel, as can a common output vector (likely observations) across all panels.
 #'
-#' @param data_basis Output of [create_data_basis()]
+#' @param data Either an ell x n matrix or data frame, where the rows correspond to output dimensions and columns correspond to different simulations, or the output of [create_data_basis()]
+#' @param output_grid Optional. Provides labels for each input, which are used to determine whether to plot as a single curve, multiple curves, or a 2D field.
 #' @param emulator A single emulator, or list of emulators, usually fitted with [FitEmulators()] or calls of specific functions like [build_gasp()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators.
 #' @param samples 
@@ -571,7 +572,7 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
 #' @returns Plot of emulator predictions, with different panels representing different input settings.
 #' 
 #' @export
-plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = NULL, data_inds = NULL, output_inds = NULL, sample_inds = NULL, interval = 0.95, add_mean = TRUE, obs = NULL, output_name = NULL, ...){
+plot_samples <- function(data, output_grid = NULL, emulator = NULL, design = NULL, samples = NULL, data_inds = NULL, output_inds = NULL, sample_inds = NULL, interval = 0.95, add_mean = TRUE, obs = NULL, output_name = NULL, ...){
 
   # If samples not provided, check have both an emulator and design
   if (is.null(samples)){
@@ -590,18 +591,35 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
   
   interval <- c((1-interval)/2, 1 - (1-interval)/2)
   
+  # Determine whether provided with data or data_basis, process accordingly
+  # If a matrix is provided
+  if (is.matrix(data) | is.data.frame(data)){
+    if (is.data.frame(data)){
+      data <- as.matrix(data)
+    }
+    ell <- nrow(data) # dimension of field
+    EnsMean <- apply(data, 1, mean) # in case need to centre
+    DB <- FALSE
+  }
+  
+  # If data_basis is provided
+  else {
+    ell <- nrow(data$basis) # dimension of field
+    EnsMean <- data$ensemble_mean
+    DB <- TRUE
+  }
+
   # If samples not provided, create
   if (is.null(samples)){
-    if (length(emulator) == nrow(data_basis$basis)){
+    if (length(emulator) == ell){
       samples <- sample_ind_em(emulator = emulator, design = design, ...)
     }
     
     else {
-      samples <- sample_basis_em(data_basis, emulator = emulator, design = design, add_mean = add_mean, ...)
+      samples <- sample_basis_em(data, emulator = emulator, design = design, add_mean = add_mean, ...)
     }
   }
   
-  ell <- nrow(data_basis$basis) # dimension of field
   ns <- dim(samples)[2] # number of samples
   n <- ifelse(is.na(dim(samples)[3]), 1, dim(samples)[3]) # number of input locations
 
@@ -612,11 +630,17 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
       stop('Inconsistency between number of inputs in design or samples, and number of true indices provided in data_inds')
     }
 
-    if (add_mean){
-      truth <- data_basis$centred_field[,data_inds] + data_basis$ensemble_mean
+    if (add_mean & DB){
+      truth <- data$centred_field[,data_inds] + EnsMean
+    }
+    else if (!(add_mean) & DB){
+      truth <- data$centred_field[,data_inds]
+    }
+    else if (add_mean & !(DB)){
+      truth <- data[,data_inds]
     }
     else {
-      truth <- data_basis$centred_field[,data_inds]
+      truth <- data[,data_inds] - EnsMean
     }
   }
   
@@ -634,10 +658,22 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
     stop('Selected output_inds contain indices larger than the size of the data')
   }
   
-  # Extract dimension names and locations from data_basis
-  input_values <- data_basis$output_grid[output_inds,]
-  input_names <- colnames(data_basis$output_grid)
+  # Extract dimension names and locations
+  if (!(is.null(output_grid))){
+    input_values <- output_grid[output_inds,]
+    input_names <- colnames(output_grid)
+  }
   
+  else if (DB){
+    input_values <- data$output_grid[output_inds,]
+    input_names <- colnames(data$output_grid)
+  }
+  
+  else {
+    input_values <- NULL
+    input_names <- NULL
+  }
+
   # If not provided, set
   if (is.null(input_names)){
     input_names <- 'Input'
@@ -678,7 +714,7 @@ plot_samples <- function(data_basis, emulator = NULL, design = NULL, samples = N
     
     # If add_mean = FALSE, centre
     if (!(add_mean)){
-      obs <- obs - data_basis$ensemble_mean[output_inds]
+      obs <- obs - EnsMean[output_inds]
     }
   }
   
