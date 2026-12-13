@@ -1094,7 +1094,9 @@ validate <- function(emulator, val_data, interval = 0.95, by_index = FALSE, by_i
   }
   
   # List emulator types (if any are dgp, don't use mclapply later)
-  em_types <- unlist(lapply(1:n_em, function(k) emulator[[k]]$method))
+  if (n_em > 1){
+    em_types <- unlist(lapply(1:n_em, function(k) emulator[[k]]$method))
+  }
   
   if (n_em == 1){
     plot <- validate_single(emulator, val_data, interval = interval, by_index = by_index, by_input = by_input, obs = obs, obs_var = obs_var)
