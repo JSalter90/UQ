@@ -1138,7 +1138,7 @@ plot_predictions <- function(predictions, design = NULL, inputs = NULL, output_i
 #' 
 #' Pairs plots and 1D densities of NROY space
 #'
-#' @param design Data frame of inputs, possibly with a TRUE/FALSE final column named `NROY`.
+#' @param design Data frame of inputs, possibly with a TRUE/FALSE final column named `NROY`, or the output of [history_match()], in which case the function uses the stored `$design`. 
 #' @param k Indices relating to which columns of `design` to plot. If NULL, plots all.
 #' @param NROY Vector of TRUE/FALSE labels, corresponding to rows of `design`. If NULL, uses the final column of `design`.
 #' @param impl Vector of implausibility values, corresponding to rows of `design`. If provided, the lower pairs plots are coloured by implausibility instead of by whether points are in NROY. Defaults to `NULL`.
@@ -1149,6 +1149,12 @@ plot_predictions <- function(predictions, design = NULL, inputs = NULL, output_i
 #'
 #' @examples
 plot_NROY <- function(design, k = NULL, NROY = NULL, impl = NULL, truth = NULL){
+  
+  # If provided with history_match output, extract the design
+  if (is.null(nrow(design))){
+    design <- design$design
+  }
+
   # If a vector of NROY labels is not provided, assume this is the final column of design
   if (is.null(NROY)){
     colnames(design)[ncol(design)] <- 'NROY'
