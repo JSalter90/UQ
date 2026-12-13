@@ -336,12 +336,14 @@ recon <- function(coeffs, basis){
     n <- nrow(coeffs)
   }
   
-  if (n > 1 & !(ncol(coeffs) == q)){
+  if (n == 1 & !(length(coeffs) == q)){
     stop('Inconsistency between number of coefficients and number of basis vectors')
   }
   
-  else if (n == 1 & !(length(coeffs) == q)){
-    stop('Inconsistency between number of coefficients and number of basis vectors')
+  else if (n > 1){
+    if (!(ncol(coeffs) == q)){
+      stop('Inconsistency between number of coefficients and number of basis vectors')
+    }
   }
   
   if (q == 1 & n == 1){
