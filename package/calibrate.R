@@ -30,14 +30,14 @@
 #' @param previous_wave The previous wave of history matching, containing a set of points that are in the current NROY space. Should be the output of a previous evaluation of [history_match()], or contain the same fields.
 #' @param ... kmax, threshold, etc.
 #' 
-#' @returns \item{Impl}{The implausibility for each input, corresponding to the rows of `design`. If calculating multiple 1D implausibilities, output is a matrix with the corresponding number of columns.}
+#' @returns \item{impl}{The implausibility for each input, corresponding to the rows of `design`. If calculating multiple 1D implausibilities, output is a matrix with the corresponding number of columns.}
 #' \item{NROY}{The proportion of points that are in NROY space.}
 #' \item{inNROY}{A logical vector indicating which points are in NROY space.}
-#' \item{Pass_kth}{If 1D implausibility, provides the proportion of points that are in each marginal NROY, i.e. according to each observation independently.}
-#' \item{Pass_N}{If 1D implausibility, provides the proportion of points that are in the marginal NROY space for N of the k provided constraints, for N=0,...k.}
+#' \item{pass_kth}{If 1D implausibility, provides the proportion of points that are in each marginal NROY, i.e. according to each observation independently.}
+#' \item{pass_N}{If 1D implausibility, provides the proportion of points that are in the marginal NROY space for N of the k provided constraints, for N=0,...k.}
 #' \item{threshold}{The implausibility threshold that was used to rule out points.}
 #' \item{design}{The inputs that the implausibility was evaluated at, with a column added to indicate whether each input vector is in the current NROY space, with the wave number appended. E.g., this column is labelled 'NROY1' if `previous_wave` was not provided. If `previous_wave` was provided, appends 'NROYk' for current wave k, and keeps all previous NROYs.}
-#' \item{Preds}{The predictions at the provided inputs, including `$Expectation` and `$Variance`. If `true_output` was provided instead, returns this as the expectation, and zeros as the variance.}
+#' \item{preds}{The predictions at the provided inputs, including `$Expectation` and `$Variance`. If `true_output` was provided instead, returns this as the expectation, and zeros as the variance.}
 #' \item{wave}{The current wave number. Set to 1 if `previous_wave` was not provided, else adds 1 to `previous_wave$wave`.}
 #' 
 #' @export
@@ -205,7 +205,7 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
   else {
     impl <- impl(preds, obs = obs, obs_var = obs_var, disc_var = disc_var, ...)
     if (!(is.null(emulator))){
-      names(impl$Pass_kth) <- get_output_names(emulator)
+      names(impl$pass_kth) <- get_output_names(emulator)
     }
   }
   
@@ -226,16 +226,16 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
   }
   
   if (multivariate){
-    return(list(Impl = impl$Impl, threshold = impl$threshold, NROY = impl$NROY, inNROY = impl$inNROY,
+    return(list(impl = impl$impl, threshold = impl$threshold, NROY = impl$NROY, inNROY = impl$inNROY,
                 design = design,
-                Preds = preds,
+                preds = preds,
                 wave = wave))
   }
   
   else {
-    return(list(Impl = impl$Impl, threshold = impl$threshold, NROY = impl$NROY, Pass_kth = impl$Pass_kth, Pass_N = impl$Pass_N, inNROY = impl$inNROY,
+    return(list(impl = impl$impl, threshold = impl$threshold, NROY = impl$NROY, pass_kth = impl$pass_kth, pass_N = impl$pass_N, inNROY = impl$inNROY,
                 design = design,
-                Preds = preds,
+                preds = preds,
                 wave = wave))
   }
 }
@@ -387,7 +387,7 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
   nroy <- sum(impl < threshold)/n
   inNROY <- impl < threshold
 
-  return(list(Impl = impl, 
+  return(list(impl = impl, 
               threshold = threshold,
               NROY = nroy, 
               inNROY = inNROY))
@@ -482,7 +482,7 @@ impl_field_ind <- function(predictions, obs, obs_var, disc_var = 0, threshold = 
   nroy <- sum(impl < threshold)/n
   inNROY <- impl < threshold
   
-  return(list(Impl = impl, 
+  return(list(impl = impl, 
               threshold = threshold,
               NROY = nroy, 
               inNROY = inNROY))
@@ -586,7 +586,7 @@ impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold =
   nroy <- sum(impl < threshold)/n
   inNROY <- impl < threshold
   
-  return(list(Impl = impl, 
+  return(list(impl = impl, 
               threshold = threshold,
               NROY = nroy, 
               inNROY = inNROY))
@@ -604,12 +604,12 @@ impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold =
 #' @param kmax Which kth-max implausibility to use to define NROY space. Defaults to 1 (i.e. use the maximum implausibility across all outputs to classify an input).
 #' @param threshold Threshold to use for defining NROY space. Defaults to 3.
 #'
-#' @returns \item{Impl}{The implausibility for each input, corresponding to the rows of `design`. If calculating multiple implausibilities, output is a matrix with the corresponding number of columns.}
+#' @returns \item{impl}{The implausibility for each input, corresponding to the rows of `design`. If calculating multiple implausibilities, output is a matrix with the corresponding number of columns.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
 #' \item{NROY}{The proportion of points that are in NROY space.}
 #' \item{inNROY}{A logical vector indicating which points are in NROY space.}
-#' \item{Pass_kth}{The proportion of points that are in each marginal NROY, i.e. according to each observation independently.}
-#' \item{Pass_N}{The proportion of points that are in the marginal NROY space for N of the k provided constraints, for N=0,...k.}
+#' \item{pass_kth}{The proportion of points that are in each marginal NROY, i.e. according to each observation independently.}
+#' \item{pass_N}{The proportion of points that are in the marginal NROY space for N of the k provided constraints, for N=0,...k.}
 #'
 #' @export
 impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 3){
@@ -667,11 +667,11 @@ impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 
   nroy <- mean(impl_kmax < threshold)
   inNROY <- impl_kmax < threshold
   
-  return(list(Impl = impl,
+  return(list(impl = impl,
               threshold = threshold,
               NROY = nroy,
-              Pass_kth = pass_kth,
-              Pass_N = pass_N,
+              pass_kth = pass_kth,
+              pass_N = pass_N,
               inNROY = inNROY))
 }
 
@@ -694,7 +694,7 @@ impl1D <- function(expectation, variance, obs, obs_var, disc_var = 0){
 
 
 
-
+#### NOT UPDATED ####
 #' Setting discrepancy multiple
 #'
 #' Scaling the discrepancy to ensure that the observations won't be ruled out
@@ -708,13 +708,13 @@ impl1D <- function(expectation, variance, obs, obs_var, disc_var = 0){
 #' @returns scalar to be used as discrepancy multiplier, to ensure observations not ruled out
 #'
 #' @export
-SetDiscrepancy <- function(basis, q, obs, level = 0.95, weightinv = NULL){
-  TruncatedError <- recon_error(obs, basis[,1:q], weightinv = weightinv)
-  ell <- dim(basis)[1]
-  b <- stats::qchisq(level, ell)
-  DiscMultiplier <- c(TruncatedError / b)
-  return(DiscMultiplier)
-}
+# SetDiscrepancy <- function(basis, q, obs, level = 0.95, weightinv = NULL){
+#   TruncatedError <- recon_error(obs, basis[,1:q], weightinv = weightinv)
+#   ell <- dim(basis)[1]
+#   b <- stats::qchisq(level, ell)
+#   DiscMultiplier <- c(TruncatedError / b)
+#   return(DiscMultiplier)
+# }
 
 
 #' Adding discarded basis variance
@@ -877,14 +877,14 @@ impl_field_recon <- function(predictions, data_basis, obs, obs_var, disc_var = 0
   
   BasisVar <- discarded_basis_var(data_basis, q)
   
-  Impl <- rep(NA, n)
+  impl <- rep(NA, n)
   for (i in 1:n){
     recon_mean <- recon(Expectation[i,], data_basis$basis[,1:q]) + data_basis$ensemble_mean
     recon_var <- data_basis$basis[,1:q] %*% diag(Variance[i,]) %*% t(data_basis$basis[,1:q])
-    Impl[i] <- t(obs - recon_mean) %*% solve(recon_var + obs_var + disc_var + BasisVar) %*% c(obs - recon_mean)
+    impl[i] <- t(obs - recon_mean) %*% solve(recon_var + obs_var + disc_var + BasisVar) %*% c(obs - recon_mean)
   }
   
-  return(Impl)
+  return(impl)
 }
 
 
