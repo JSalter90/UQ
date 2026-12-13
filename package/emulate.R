@@ -1,7 +1,12 @@
 #' Functions for building and validating emulators
 
 # Some preamble
+# Setting number of cores for parallel emulator training, prediction etc.
 n_cores <- ceiling(parallel::detectCores()/2)
+
+# On some systems, parallel::mclapply doesn't seem to work
+# To override parallel behaviour, set run_in_parallel to FALSE in global environment, and the code instead uses lapply
+run_in_parallel <- TRUE
 
 cols_validate <- c('darkgrey', viridis::viridis(100)[31], viridis::viridis(100)[81])
 
@@ -239,9 +244,15 @@ fit_emulators <- function(em_data, method = 'rgasp', input = NULL, output = NULL
     }
     
     else {
-      ems <- parallel::mclapply(1:n_em, 
-                                function(k) build_gasp(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...),
-                                mc.cores = n_cores)
+      if (run_in_parallel){
+        ems <- parallel::mclapply(1:n_em, 
+                                  function(k) build_gasp(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...),
+                                  mc.cores = n_cores)
+      }
+      else {
+        ems <- lapply(1:n_em, 
+                      function(k) build_gasp(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...))
+      }
     }
   }
   
@@ -273,9 +284,15 @@ fit_emulators <- function(em_data, method = 'rgasp', input = NULL, output = NULL
     }
     
     else {
-      ems <- parallel::mclapply(1:n_em, 
-                                function(k) build_het(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], ...),
-                                mc.cores = n_cores)
+      if (run_in_parallel){
+        ems <- parallel::mclapply(1:n_em, 
+                                  function(k) build_het(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], ...),
+                                  mc.cores = n_cores)
+      }
+      else {
+        ems <- lapply(1:n_em, 
+                      function(k) build_het(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], ...))
+      }
     }
   }
   
@@ -832,9 +849,15 @@ Predict <- function(emulator, design){
   }
 
   else {
-    preds <- parallel::mclapply(1:n_em, 
-                                function(k) predict_single(emulator[[k]], design),
-                                mc.cores = n_cores)
+    if (run_in_parallel){
+      preds <- parallel::mclapply(1:n_em, 
+                                  function(k) predict_single(emulator[[k]], design),
+                                  mc.cores = n_cores)
+    }
+    else {
+      preds <- lapply(1:n_em, 
+                      function(k) predict_single(emulator[[k]], design))
+    }
 
     for (j in 1:n_em){
       Expectation[,j] <- preds[[j]]$Expectation
@@ -1083,9 +1106,15 @@ validate <- function(emulator, val_data, interval = 0.95, by_index = FALSE, by_i
   }
   
   else {
-    plot <- parallel::mclapply(1:n_em, 
-                               function(k) validate_single(emulator[[k]], val_data, interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]),
-                                mc.cores = n_cores)
+    if (run_in_parallel){
+      plot <- parallel::mclapply(1:n_em, 
+                                 function(k) validate_single(emulator[[k]], val_data, interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]),
+                                 mc.cores = n_cores)
+    }
+    else {
+      plot <- lapply(1:n_em, 
+                     function(k) validate_single(emulator[[k]], val_data, interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]))
+    }
   }
   
   if (n_em > 1 & !(by_input)){
@@ -1316,9 +1345,15 @@ leave_one_out <- function(emulator, interval = 0.95, by_index = FALSE, by_input 
   }
   
   else {
-    plot <- parallel::mclapply(1:n_em, 
-                               function(k) leave_one_out_single(emulator[[k]], interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]),
-                               mc.cores = n_cores)
+    if (run_in_parallel){
+      plot <- parallel::mclapply(1:n_em, 
+                                 function(k) leave_one_out_single(emulator[[k]], interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]),
+                                 mc.cores = n_cores)
+    }
+    else {
+      plot <- lapply(1:n_em, 
+                     function(k) leave_one_out_single(emulator[[k]], interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]))
+    }
   }
   
   if (n_em > 1 & !(by_input)){

@@ -377,9 +377,17 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
   if (nrow(obs_var) == length(obs_inds)){
     WProj <- project_var(W, Basis[obs_inds,], weightinv = weightinv)
   }
-  impl <- as.numeric(parallel::mclapply(1:n, 
-                                        function(i) impl_coeff(Expectation[i,], Variance[i,], ObsProj, WProj, 0*WProj),
-                                        mc.cores = n_cores))
+  
+  if (run_in_parallel){
+    impl <- as.numeric(parallel::mclapply(1:n, 
+                                          function(i) impl_coeff(Expectation[i,], Variance[i,], ObsProj, WProj, 0*WProj),
+                                          mc.cores = n_cores))
+  }
+  else {
+    impl <- as.numeric(lapply(1:n, 
+                              function(i) impl_coeff(Expectation[i,], Variance[i,], ObsProj, WProj, 0*WProj)))
+  }
+  
   impl <- impl + rep(R_W, n)
   if (is.null(threshold)){
     threshold <- stats::qchisq(0.995, length(obs_inds))
@@ -472,9 +480,15 @@ impl_field_ind <- function(predictions, obs, obs_var, disc_var = 0, threshold = 
   
   W <- obs_var + disc_var
   
-  impl <- as.numeric(parallel::mclapply(1:n, 
-                                        function(i) t(obs - Expectation[i,]) %*% get_inverse(W + diag(Variance[i,])) %*% c(obs - Expectation[i,]),
-                                        mc.cores = n_cores))
+  if (run_in_parallel){
+    impl <- as.numeric(parallel::mclapply(1:n, 
+                                          function(i) t(obs - Expectation[i,]) %*% get_inverse(W + diag(Variance[i,])) %*% c(obs - Expectation[i,]),
+                                          mc.cores = n_cores))
+  }
+  else {
+    impl <- as.numeric(lapply(1:n, 
+                       function(i) t(obs - Expectation[i,]) %*% get_inverse(W + diag(Variance[i,])) %*% c(obs - Expectation[i,])))
+  }
   
   if (is.null(threshold)){
     threshold <- stats::qchisq(0.995, ell)
@@ -575,10 +589,17 @@ impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold =
   }
   
   tmp_inverse <- get_inverse(obs_var + disc_var)
-  impl <- as.numeric(parallel::mclapply(1:n, 
-                                        function(i) t(obs - true_output[,i]) %*% tmp_inverse %*% c(obs - true_output[,i]),
-                                        mc.cores = n_cores))
   
+  if (run_in_parallel){
+    impl <- as.numeric(parallel::mclapply(1:n, 
+                                          function(i) t(obs - true_output[,i]) %*% tmp_inverse %*% c(obs - true_output[,i]),
+                                          mc.cores = n_cores))
+  }
+  else {
+    impl <- as.numeric(lapply(1:n, 
+                              function(i) t(obs - true_output[,i]) %*% tmp_inverse %*% c(obs - true_output[,i])))
+  }
+
   if (is.null(threshold)){
     threshold <- stats::qchisq(0.995, ell)
   }
@@ -651,9 +672,16 @@ impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 
   obs <- as.numeric(obs)
   
   # Calculate implausibility
-  impl <- parallel::mclapply(1:ell, 
-                             function(k) impl1D(Expectation[,k], Variance[,k], obs[k], obs_var[k], disc_var[k]),
-                             mc.cores = n_cores)
+  if (run_in_parallel){
+    impl <- parallel::mclapply(1:ell, 
+                               function(k) impl1D(Expectation[,k], Variance[,k], obs[k], obs_var[k], disc_var[k]),
+                               mc.cores = n_cores)
+  }
+  else {
+    impl <- lapply(1:ell, 
+                   function(k) impl1D(Expectation[,k], Variance[,k], obs[k], obs_var[k], disc_var[k]))
+  }
+
   impl <- matrix(unlist(impl), n, ell)
   
   # Proportion of samples that pass each metric individually
