@@ -9,9 +9,9 @@
 #' @param data a matrix containing individual fields in the columns (i.e. the matrix has dimension \eqn{\ell \times n})
 #' @param weightinv the inverse of \eqn{\ell \times \ell} positive definite weight matrix \eqn{\textbf{W}}. If NULL, the identity matrix is used
 #' @param centre_data if TRUE, centres the data prior to calculating the basis
-#' @param W 
-#' @param coeffs 
-#' @param output_grid
+#' @param W square positive definite variance matrix
+#' @param coeffs Whether to calculate and store projected coefficents, defaults to TRUE.
+#' @param output_grid Optional. Provides labels for each input, which are used to determine whether to plot as a single curve, multiple curves, or a 2D field.
 #' @param store_eigen if TRUE, stores \eqn{\textbf{Q}}, lambda from eigendecomposition of \eqn{\textbf{W}} (in order to make later calculations more efficient)
 #'
 #' @returns \item{basis}{The (weighted) SVD basis of the centred ensemble if centre_data = TRUE, of the original data otherwise}
@@ -109,7 +109,7 @@ create_data_basis <- function(data, weightinv = NULL, W = NULL, centre_data = TR
 #' 
 #' @returns Inputs and outputs required for emulation
 #' 
-create_em_data <- function(design, data_basis, q = NULL, weightinv = NULL, input_range = c(0,1)){
+create_em_data <- function(design, data_basis, q = NULL, weightinv = NULL){
   if (q > ncol(data_basis$basis)){
     stop('q is higher than the number of basis vectors, reduce')
   }
@@ -388,6 +388,7 @@ recon <- function(coeffs, basis){
 #'
 #' @param field Vector over original field
 #' @param basis Basis matrix
+#' @param ... Options to pass to [project()]
 #'
 #' @returns Reconstruction of the original field.
 #'
@@ -482,6 +483,7 @@ recon_error <- function(obs, basis, weightinv = NULL, scale = FALSE){
 #' 
 #' @param obs (Centred) observation vector
 #' @param basis The basis to project onto
+#' @param weightinv the inverse of \eqn{\ell \times \ell} positive definite weight matrix \eqn{\textbf{W}}. If NULL, the identity matrix is used
 #' 
 #' @returns Vector of reconstruction errors for the observations
 #' 
@@ -608,7 +610,7 @@ var_single <- function(basis, data, weightinv = NULL, total_sum = NULL, psi = NU
 #'
 #' Finds the truncated basis that explains a set proportion of the variability in the data.
 #'
-#' @param basis Basis matrix
+#' @param data_basis Object created by [create_data_basis()], containing basis, centred fields, and other information
 #' @param vtot The total proportion of variability in the data to be explained by the truncated basis
 #' @param weightinv The inverse of W
 #'
