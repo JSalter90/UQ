@@ -6,18 +6,18 @@
 #'
 #' Formats data so that it is in the correct form for use in other functions, and calculates the (weighted) SVD basis of the ensemble
 #'
-#' @param data a matrix containing individual fields in the columns (i.e. the matrix has dimension lxn)
-#' @param weightinv the inverse of lxl positive definite weight matrix W. If NULL, the identity matrix is used
+#' @param data a matrix containing individual fields in the columns (i.e. the matrix has dimension \eqn{\ell \times n})
+#' @param weightinv the inverse of \eqn{\ell \times \ell} positive definite weight matrix \eqn{\textbf{W}}. If NULL, the identity matrix is used
 #' @param centre_data if TRUE, centres the data prior to calculating the basis
 #' @param W 
 #' @param coeffs 
 #' @param output_grid
-#' @param store_eigen if TRUE, stores Q, lambda from eigendecomposition of W (in order to make later calculations more efficient)
+#' @param store_eigen if TRUE, stores \eqn{\textbf{Q}}, lambda from eigendecomposition of \eqn{\textbf{W}} (in order to make later calculations more efficient)
 #'
 #' @returns \item{basis}{The (weighted) SVD basis of the centred ensemble if centre_data = TRUE, of the original data otherwise}
 #' \item{centred_field}{The centred data if centre_data = TRUE, the original data otherwise.}
 #' \item{ensemble_mean}{The mean across the columns of the data. A zero vector if centre_data = FALSE}
-#' \item{}
+#' \item{coeffs}{Projected coefficients}
 #'
 #' @export
 create_data_basis <- function(data, weightinv = NULL, W = NULL, centre_data = TRUE, coeffs = TRUE, output_grid = NULL, store_eigen = TRUE){
@@ -139,10 +139,10 @@ create_em_data <- function(design, data_basis, q = NULL, weightinv = NULL, input
 #'
 #' Calculates the SVD basis across the output, given the inverse of W.
 #'
-#' @param data n x l matrix to calculate basis from (i.e. rows are output fields).
-#' @param weightinv l x l inverse of W. If NULL, calculates standard SVD.
-#' @param Q l x l matrix from eigen decomposition of W^{-1}, if already have this then speeds up calculation of basis
-#' @param Lambda vector from eigen decomposition of W^{-1}, if already have this then speeds up calculation of basis
+#' @param data \eqn{n \times \ell} matrix to calculate basis from (i.e. rows are output fields).
+#' @param weightinv \eqn{\ell \times \ell} inverse of \eqn{\textbf{W}}. If `NULL`, calculates standard SVD.
+#' @param Q \eqn{\ell \times \ell} matrix from eigen decomposition of \eqn{\textbf{W}^{-1}}, if already have this then speeds up calculation of basis
+#' @param Lambda vector from eigen decomposition of \eqn{\textbf{W}^{-1}}, if already have this then speeds up calculation of basis
 #'
 #' @returns The weighted SVD of the data.
 #'
