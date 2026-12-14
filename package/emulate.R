@@ -27,6 +27,7 @@ cols_good <- viridis::viridis(100)[65]
 #' @param input Column names or indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to the first output column are assumed to be inputs. Can be provided as numeric or character vectors. If fitting multiple emulators, can be provided as a list of input vectors, otherwise assumes the same inputs are used for each output.
 #' @param output Column names or indices corresponding to emulator outputs. Defaults to `NULL`, in which case either a column named C1 and all subsequent columns are emulated, or only the final column of `em_data` is emulated.
 #' @param output_cols Deprecated, can provide column indices in `output`.
+#' @param mean_fn Mean function for each emulator. Defaults to 'constant', can be set as 'linear' or given a specific formula.
 #' @param covariance Covariance function. Defaults to `matern5_2`. If fitting multiple emulators, can be provided as a vector of the same length, otherwise assumes the same inputs are used for each output.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`. If fitting multiple emulators, can be provided as a vector of the same length, otherwise assumes the same inputs are used for each output.
 #' @param ... arguments for [build_gasp()], [build_het()], [build_gp()] or [build_dgp()].
@@ -349,19 +350,21 @@ refit_emulator <- function(emulators, response, em_data = NULL, method = 'rgasp'
 
 
 
+#' Output names.
+#' 
 #' Function for extracting output names for each emulator in a list
 #'
-#' @param emulator
+#' @param emulators A list of emulators.
 #'
 #' @returns Character vector
 #'
 #' @export
-get_output_names <- function(emulator){
-  if (is.null(emulator$response)){
-    unlist(lapply(1:length(emulator), function(k) emulator[[k]]$response))
+get_output_names <- function(emulators){
+  if (is.null(emulators$response)){
+    unlist(lapply(1:length(emulators), function(k) emulators[[k]]$response))
   }
   else {
-    emulator$response
+    emulators$response
   }
 }
 
@@ -486,17 +489,17 @@ train_test_split <- function(data, train = 0.75, seed = NULL){
 
 #' Building a single HetGP emulator
 #'
-#' Given emulator assumptions and training data, fits an emulator for the selected output using HetGP.
+#' Given emulator assumptions and training data, fits an emulator for the selected output using [hetGP::mleHetGP()].
 #'
 #' @param response A string indicating which output is being emulated. Must be consistent with a column of `em_data`.
-#' @param em_data Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param em_data Data frame containing training data. As a minimum, requires columns relating to the inputs and the `response` to be emulated.
 #' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
 #' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `em_data`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
-#' @param ... Other options to pass to [mleHetGP()].
+#' @param ... Other options to pass to [hetGP::mleHetGP()].
 #'
 #' @returns \item{em}{The fitted HetGP emulator.}
-#' \item{method}{Label indicating that the emulator was fitted with HetGP.}
+#' \item{method}{Label indicating that the emulator was fitted with [hetGP::mleHetGP()].}
 #' \item{response}{Name of the emulated output.}
 #' \item{mean_fn}{Which mean function was used.}
 #' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `em_data`, this output contains only the columns relating to the emulator inputs and output.}
@@ -568,19 +571,19 @@ build_het <- function(response, em_data, input = NULL, mean_fn = 'constant', cov
 
 #' Building a single GaSP emulator
 #'
-#' Given emulator assumptions and training data, fits an emulator for the selected output using rgasp.
+#' Given emulator assumptions and training data, fits an emulator for the selected output using [RobustGaSP::rgasp()].
 #'
 #' @param response A string indicating which output is being emulated. Must be consistent with a column of `em_data`.
-#' @param em_data Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param em_data Data frame containing training data. As a minimum, requires columns relating to the inputs and the `response` to be emulated.
 #' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
 #' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `em_data`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`.
 #' @param maxdf maximum number of terms allowed in the mean function, if step used. Defaults to 0.1*size of training data
-#' @param ... Other options to pass to [rgasp()].
+#' @param ... Other options to pass to [RobustGaSP::rgasp()].
 #'
 #' @returns \item{em}{The fitted rgasp emulator.}
-#' \item{method}{Label indicating that the emulator was fitted with rgasp.}
+#' \item{method}{Label indicating that the emulator was fitted with [RobustGaSP::rgasp()].}
 #' \item{response}{Name of the emulated output.}
 #' \item{mean_fn}{Which mean function was used.}
 #' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `em_data`, this output contains only the columns relating to the emulator inputs and output.}
@@ -656,10 +659,10 @@ build_gasp <- function(response, em_data, input = NULL, mean_fn = 'constant', co
 
 #' Building a single GP emulator using dgpsi
 #'
-#' Given emulator assumptions and training data, fits an emulator for the selected output using dgpsi::gp.
+#' Given emulator assumptions and training data, fits an emulator for the selected output using [dgpsi::gp()].
 #'
 #' @param response A string indicating which output is being emulated. Must be consistent with a column of `em_data`.
-#' @param em_data Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param em_data Data frame containing training data. As a minimum, requires columns relating to the inputs and the `response` to be emulated.
 #' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
 #' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `em_data`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
@@ -667,7 +670,7 @@ build_gasp <- function(response, em_data, input = NULL, mean_fn = 'constant', co
 #' @param ... Other options to pass to [dgpsi::gp()].
 #'
 #' @returns \item{em}{The fitted gp emulator.}
-#' \item{method}{Label indicating that the emulator was fitted with dgpsi::gp.}
+#' \item{method}{Label indicating that the emulator was fitted with [dgpsi::gp()].}
 #' \item{response}{Name of the emulated output.}
 #' \item{mean_fn}{Which mean function was used.}
 #' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `em_data`, this output contains only the columns relating to the emulator inputs and output.}
@@ -726,19 +729,19 @@ build_gp <- function(response, em_data, input = NULL, mean_fn = 'constant', cova
 
 #' Building a single GP emulator using dgpsi
 #'
-#' Given emulator assumptions and training data, fits an emulator for the selected output using dgpsi::dgp.
+#' Given emulator assumptions and training data, fits an emulator for the selected output using [dgpsi::dgp()].
 #'
 #' @param response A string indicating which output is being emulated. Must be consistent with a column of `em_data`.
-#' @param em_data Data frame containing training data. At the mimimum, requires columns relating to the inputs and the `response` to be emulated.
+#' @param em_data Data frame containing training data. As a minimum, requires columns relating to the inputs and the `response` to be emulated.
 #' @param input Column indices corresponding to emulator inputs. Defaults to `NULL`, in which case all columns prior to that containing `response` are assumed to be inputs.
 #' @param mean_fn The assumed mean function. The default is `constant`, which estimates a constant mean. If `linear`, fits a model with a linear term in each of the inputs. Alternatively, a specific formula can be provided, as long as all inputs included are present in `em_data`.
 #' @param covariance Covariance function. Defaults to `matern5_2`.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`.
-#' @param vecchia Whether to use the Vecchia approximation. Default is `NULL`, which will automatically apply the approximation if the number of training points is at least 500.
+#' @param vecchia Whether to use the Vecchia approximation. Default is `NULL`, which will automatically apply the approximation if the number of training points is 500+.
 #' @param ... Other options to pass to [dgpsi::dgp()].
 #'
 #' @returns \item{em}{The fitted dgp emulator.}
-#' \item{method}{Label indicating that the emulator was fitted with dgpsi::dgp.}
+#' \item{method}{Label indicating that the emulator was fitted with [dgpsi::dgp()].}
 #' \item{response}{Name of the emulated output.}
 #' \item{mean_fn}{Which mean function was used.}
 #' \item{train_data}{The subset of the data that was used to fit the emulator. Unlike `em_data`, this output contains only the columns relating to the emulator inputs and output.}
@@ -1541,13 +1544,13 @@ leave_one_out_single <- function(emulator, interval = 0.95, by_index = FALSE, by
 #'
 #' For a set of samples, and chosen output indices/locations, compares the emulator expectation and variance for this subset to the true values
 #'
-#' @param emulator
-#' @param design
-#' @param data_basis
+#' @param emulator A single emulator, or a list of emulators.
+#' @param design Data frame of input vectors and true simulator output corresponding to each output in `emulator`. Set of input vectors used to evaluate the emulators, and plot the emulator predictions vs the truth.
+#' @param data_basis Output of [create_data_basis()]
 #' @param interval Prediction interval to plot as error bars. Defaults to 0.95, can be in (0,1).
 #' @param output_inds Indices of locations (across the output field) to average over. Defaults to NULL, which uses all outputs
-#' @param data_inds
-#' @param plot_sum
+#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `data` or `data$centred_field`. If NULL, plots all contained in `data_basis`.
+#' @param plot_sum Whether to plot as the sum or mean (default).
 #' @param by_index Whether the x axis should be the true simulator output (`FALSE`, the default) or the training point index.
 #' @param obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
 #' @param obs_var Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
@@ -1701,10 +1704,10 @@ validate_summary <- function(emulator, design, data_basis, interval = 0.95, outp
 #' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$basis. If `predictions` are provided, `emulator` is ignored.
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators. If `predictions` are provided, `design` is ignored.
 #' @param ns Number of samples for each input. Defaults to 100.
-#' @param add_mean
-#' @param return_all
-#' @param basis_uncertainty
-#' @param ...
+#' @param add_mean Whether to add the mean (default), or return centred samples.
+#' @param return_all Whether to return all samples (default), or only summaries.
+#' @param basis_uncertainty Whether to include basis uncertainty (default).
+#' @param ... Options to pass to [project()]
 #'
 #' @returns description
 #'
@@ -1819,7 +1822,7 @@ sample_basis_em <- function(data_basis, predictions = NULL, emulator = NULL, des
 #' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$basis. If `predictions` are provided, `emulator` is ignored.
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators. If `predictions` are provided, `design` is ignored.
 #' @param ns Number of samples for each input. Defaults to 100.
-#' @param return_all
+#' @param return_all Whether to return all samples (default), or only summaries.
 #'
 #' @returns description
 #'
