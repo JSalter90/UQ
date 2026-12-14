@@ -243,19 +243,19 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
 
 #' High-dimensional implausibility
 #'
-#' Calculates the implausibility (for the \ell-dimensional field) for a set of predictions (expectations, variances) for basis coefficients.
+#' Calculates the implausibility (for the \eqn{\ell}-dimensional field) for a set of predictions (expectations, variances) for basis coefficients.
 #' 
 #' Applies the decomposition from Salter & Williamson (2022), first calculating the constant term (difference between the observations and its basis representation), and adding the coefficient implausibility.
 #'
 #' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [Predict()] can be provided here.
-#' @param data_basis Object containing the basis used in emulation (`$basis`), of which the first q columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
-#' @param obs The observations z, a vector of length l. Should not be centered as this happens internally if required, according to `data_basis$ensemble_mean`.
+#' @param data_basis Object containing the basis used in emulation (`$basis`), of which the first \eqn{q} columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
+#' @param obs The observations \eqn{z}, a vector of length \eqn{\ell}. Should not be centered as this happens internally if required, according to `data_basis$ensemble_mean`.
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. In the case of l independent outputs, can be provided as a vector of length l. In the case of the multivariate implausibility, needs to be an lxl matrix.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
 #' @param obs_inds If the observation vector is a subset of the full output as contained in `data_basis$basis`, this selects the indices from the full output that correspond to observations. Defaults to `NULL`, which corresponds to all outputs observed.
 #' @param weightinv If not NULL, the inverse of W = var_err + var_disc, used for projection
 #' @param basis_uncertainty Whether to include the variance from deleted basis vectors. Defaults to `TRUE`.
-#' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with $\ell$ degrees of freedom.
+#' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \eqn{\ell} degrees of freedom.
 #' 
 #' @returns \item{impl}{Vector of implausibilities corresponding to the rows of Expectation and Variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
@@ -406,13 +406,13 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
 
 #' High-dimensional implausibility with independent emulators
 #'
-#' Calculates the implausibility (for the \ell-dimensional field) for a set of predictions (expectations, variances) for each output.
+#' Calculates the implausibility (for the \eqn{\ell}-dimensional field) for a set of predictions (expectations, variances) for each output.
 #'
 #' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the emulated outputs. The output of [Predict()] can be provided here.
 #' @param obs The observations z, a vector of length l. Should not be centered as this happens internally if required, according to `data_basis$ensemble_mean`.
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. In the case of l independent outputs, can be provided as a vector of length l. In the case of the multivariate implausibility, needs to be an lxl matrix.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
-#' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \ell degrees of freedom.
+#' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \eqn{\ell} degrees of freedom.
 #' 
 #' @returns \item{impl}{Vector of implausibilities corresponding to the rows of Expectation and Variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
@@ -552,7 +552,7 @@ impl_coeff <- function(Expectation, Variance, obs, obs_var, disc_var){
 #' @param obs The observations. Its length needs to match the number of rows of `true_output`.
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
-#' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \ell degrees of freedom.
+#' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \eqn{\ell} degrees of freedom.
 #'
 #' @returns \item{impl}{Vector of implausibilities corresponding to the rows of Expectation and Variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
@@ -727,7 +727,7 @@ impl1D <- function(expectation, variance, obs, obs_var, disc_var = 0){
 #'
 #' Scaling the discrepancy to ensure that the observations won't be ruled out
 #'
-#' @param Basis full basis
+#' @param basis full basis
 #' @param q where the basis is truncated
 #' @param obs observations
 #' @param level quantile of the chi-squared distribution to use (< 0.995)
@@ -736,13 +736,13 @@ impl1D <- function(expectation, variance, obs, obs_var, disc_var = 0){
 #' @returns scalar to be used as discrepancy multiplier, to ensure observations not ruled out
 #'
 #' @export
-# SetDiscrepancy <- function(basis, q, obs, level = 0.95, weightinv = NULL){
-#   TruncatedError <- recon_error(obs, basis[,1:q], weightinv = weightinv)
-#   ell <- dim(basis)[1]
-#   b <- stats::qchisq(level, ell)
-#   DiscMultiplier <- c(TruncatedError / b)
-#   return(DiscMultiplier)
-# }
+SetDiscrepancy <- function(basis, q, obs, level = 0.95, weightinv = NULL){
+  TruncatedError <- recon_error(obs, basis[,1:q], weightinv = weightinv)
+  ell <- dim(basis)[1]
+  b <- stats::qchisq(level, ell)
+  DiscMultiplier <- c(TruncatedError / b)
+  return(DiscMultiplier)
+}
 
 
 #' Adding discarded basis variance
