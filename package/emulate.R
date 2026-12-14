@@ -802,19 +802,19 @@ build_dgp <- function(response, em_data, input = NULL, mean_fn = 'constant', cov
 
 #' Emulator prediction
 #'
-#' Wrapper of 1D predict functions, for single or multiple emulators.
+#' Wrapper of 1D predict functions, for single or multiple emulators, that returns the expectation and variance at each input vector.
 #'
 #' @param emulator A single emulator, or list of emulators, usually fitted with [fit_emulators()] or calls of specific functions like [build_gasp()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators.
 #'
-#' @returns \item{Expectation}{A matrix containing emulator expectations, where the rows correspond to the rows of `design`, and the columns correspond to `emulator`.}
-#' \item{Variance}{A matrix containing emulator variances, arranged in same way as `Expectation`.}
+#' @returns \item{expectation}{A matrix containing emulator expectations, where the rows correspond to the rows of `design`, and the columns correspond to `emulator`.}
+#' \item{variance}{A matrix containing emulator variances, arranged in same way as `expectation`.}
 #'
 #' @export
 #'
 #' @examples
 #' # example code
-Predict <- function(emulator, design){
+predict_em <- function(emulator, design){
 
   # Find number of emulators
   if (!(is.null(emulator$method))){
@@ -834,12 +834,12 @@ Predict <- function(emulator, design){
     stop(paste('design is missing the following inputs that were used to train emulator, please provide:', paste(missing_inputs, collapse = ', ')))
   }
 
-  Expectation <- Variance <- matrix(0, nrow = nrow(design), ncol = n_em)
+  expectation <- variance <- matrix(0, nrow = nrow(design), ncol = n_em)
 
   if (n_em == 1){
     preds <- predict_single(emulator, design)
-    Expectation[,1] <- preds$Expectation
-    Variance[,1] <- preds$Variance
+    expectation[,1] <- preds$expectation
+    variance[,1] <- preds$variance
   }
 
   else {
@@ -854,13 +854,13 @@ Predict <- function(emulator, design){
     }
 
     for (j in 1:n_em){
-      Expectation[,j] <- preds[[j]]$Expectation
-      Variance[,j] <- preds[[j]]$Variance
+      expectation[,j] <- preds[[j]]$expectation
+      variance[,j] <- preds[[j]]$variance
     }
   }
 
-  return(list(Expectation = Expectation,
-              Variance = Variance))
+  return(list(expectation = expectation,
+              variance = variance))
 }
 
 
@@ -869,7 +869,7 @@ Predict <- function(emulator, design){
 
 #' Single prediction
 #'
-#' Helper function to allow easier paralellisation of predictions. Not exported, call [Predict()] instead.
+#' Helper function to allow easier paralellisation of predictions. Not exported, call [predict_em()] instead.
 #'
 #' @param emulator A single emulator, usually fitted with [fit_emulators()] or calls of specific functions like [build_gasp()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulator.
@@ -887,26 +887,26 @@ predict_single <- function(emulator, design){
 
   if (emulator$method == 'rgasp'){
     preds <- predict_gasp(emulator, design)
-    preds$Expectation <- preds$mean
-    preds$Variance <- preds$sd^2
+    preds$expectation <- preds$mean
+    preds$variance <- preds$sd^2
   }
 
   else if (emulator$method == 'dgp-cat'){
     preds <- predict_dgp(emulator, design)
-    preds$Expectation <- apply(preds$label, 1, mean)
-    preds$Variance <- apply(preds$label, 1, var)
+    preds$expectation <- apply(preds$label, 1, mean)
+    preds$variance <- apply(preds$label, 1, var)
   }
 
   else if (emulator$method %in% c('gp', 'dgp')){
     preds <- predict_dgp(emulator, design)
-    preds$Expectation <- c(preds$mean)
-    preds$Variance <- c(preds$var)
+    preds$expectation <- c(preds$mean)
+    preds$variance <- c(preds$var)
   }
 
   else if (emulator$method == 'het'){
     preds <- predict_het(emulator, design)
-    preds$Expectation <- preds$mean
-    preds$Variance <- preds$sd2 + preds$nugs
+    preds$expectation <- preds$mean
+    preds$variance <- preds$sd2 + preds$nugs
   }
 
   return(preds)
@@ -1572,7 +1572,7 @@ validate_summary <- function(emulator, design, data_basis, interval = 0.95, outp
   }
 
   # Predict
-  preds <- Predict(emulator, design)
+  preds <- predict_em(emulator, design)
 
   # Draw samples
   Samples <- sample_basis_em(data_basis, predictions = preds, ns = ns)
@@ -1696,8 +1696,8 @@ validate_summary <- function(emulator, design, data_basis, interval = 0.95, outp
 #'
 #' Takes mean/variance from set of basis emulators and samples reconstructed fields
 #'
-#' @param data_basis Object containing the basis used in emulation (`$basis`), of which the first q columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
-#' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of `Predict` can be provided here.
+#' @param data_basis Object containing the basis used in emulation (`$basis`), of which the first q columns should relate to the q columns of `predictions$expectation` and `predictions$variance`.
+#' @param predictions A list containing components `$expectation` and `$variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [predict_em()] can be provided here.
 #' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$basis. If `predictions` are provided, `emulator` is ignored.
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators. If `predictions` are provided, `design` is ignored.
 #' @param ns Number of samples for each input. Defaults to 100.
@@ -1724,15 +1724,15 @@ sample_basis_em <- function(data_basis, predictions = NULL, emulator = NULL, des
 
   # If don't have predictions, create
   if (is.null(predictions)){
-    predictions <- Predict(emulator, design)
+    predictions <- predict_em(emulator, design)
   }
 
-  n <- nrow(predictions$Expectation)
-  q <- ncol(predictions$Expectation)
+  n <- nrow(predictions$expectation)
+  q <- ncol(predictions$expectation)
 
   if (is.null(n)){ # i.e. a single vector has been provided
     n <- 1
-    q <- length(predictions$Expectation)
+    q <- length(predictions$expectation)
   }
 
   ell <- nrow(data_basis$basis)
@@ -1753,15 +1753,15 @@ sample_basis_em <- function(data_basis, predictions = NULL, emulator = NULL, des
     # Want full basis when reconstructing now
     Basis <- data_basis$basis
 
-    # Append zero means and these variances to $Expectation, $Variance
+    # Append zero means and these variances to $expectation, $variance
     if (n == 1){
-      predictions$Expectation <- c(predictions$Expectation, rep(0, ncol(Basis)-q))
-      predictions$Variance <- c(predictions$Variance, EstVar)
+      predictions$expectation <- c(predictions$expectation, rep(0, ncol(Basis)-q))
+      predictions$variance <- c(predictions$variance, EstVar)
     }
 
     if (n > 1){
-      predictions$Expectation <- cbind(predictions$Expectation, matrix(0, n, ncol(Basis) - q))
-      predictions$Variance <- cbind(predictions$Variance, matrix(rep(EstVar, each = n), n, ncol(Basis) - q))
+      predictions$expectation <- cbind(predictions$expectation, matrix(0, n, ncol(Basis) - q))
+      predictions$variance <- cbind(predictions$variance, matrix(rep(EstVar, each = n), n, ncol(Basis) - q))
     }
 
     q <- ncol(Basis)
@@ -1769,8 +1769,8 @@ sample_basis_em <- function(data_basis, predictions = NULL, emulator = NULL, des
 
   if (n == 1){
     samp <- matrix(stats::rnorm(q*ns,
-                                mean = rep(predictions$Expectation),
-                                sd = rep(sqrt(predictions$Variance))), nrow = ns, byrow = TRUE)
+                                mean = rep(predictions$expectation),
+                                sd = rep(sqrt(predictions$variance))), nrow = ns, byrow = TRUE)
     em_samp <- mu + Basis %*% t(samp)
   }
 
@@ -1778,8 +1778,8 @@ sample_basis_em <- function(data_basis, predictions = NULL, emulator = NULL, des
     em_samp <- array(0, dim = c(ell, ns, n))
     for (i in 1:n){
       samp <- matrix(stats::rnorm(q*ns,
-                                  mean = rep(predictions$Expectation[i,]),
-                                  sd = rep(sqrt(predictions$Variance[i,]))), nrow = ns, byrow = TRUE)
+                                  mean = rep(predictions$expectation[i,]),
+                                  sd = rep(sqrt(predictions$variance[i,]))), nrow = ns, byrow = TRUE)
       em_samp[,,i] <- mu + Basis %*% t(samp)
     }
   }
@@ -1815,7 +1815,7 @@ sample_basis_em <- function(data_basis, predictions = NULL, emulator = NULL, des
 #'
 #'
 #'
-#' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of `Predict` can be provided here.
+#' @param predictions A list containing components `$expectation` and `$variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [predict_em()] can be provided here.
 #' @param emulator A list of emulators for the leading $q$ coefficients of data_basis$basis. If `predictions` are provided, `emulator` is ignored.
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators. If `predictions` are provided, `design` is ignored.
 #' @param ns Number of samples for each input. Defaults to 100.
@@ -1839,29 +1839,29 @@ sample_ind_em <- function(predictions = NULL, emulator = NULL, design = NULL, ns
 
   # If don't have predictions, create
   if (is.null(predictions)){
-    predictions <- Predict(emulator, design)
+    predictions <- predict_em(emulator, design)
   }
 
-  n <- nrow(predictions$Expectation)
-  ell <- ncol(predictions$Expectation)
+  n <- nrow(predictions$expectation)
+  ell <- ncol(predictions$expectation)
 
   if (is.null(n)){ # i.e. a single vector has been provided
     n <- 1
-    ell <- length(predictions$Expectation)
+    ell <- length(predictions$expectation)
   }
 
   if (n == 1){
     em_samp <- matrix(stats::rnorm(ell*ns,
-                                   mean = rep(predictions$Expectation, each = ns),
-                                   sd = rep(sqrt(predictions$Variance), each = ns)), nrow = ell, byrow = TRUE)
+                                   mean = rep(predictions$expectation, each = ns),
+                                   sd = rep(sqrt(predictions$variance), each = ns)), nrow = ell, byrow = TRUE)
   }
 
   else if (n > 1){
     em_samp <- array(0, dim = c(ell, ns, n))
     for (i in 1:n){
       em_samp[,,i] <- matrix(stats::rnorm(ell*ns,
-                                          mean = rep(predictions$Expectation[i,], each = ns),
-                                          sd = rep(sqrt(predictions$Variance[i,]), each = ns)), nrow = ell, byrow = TRUE)
+                                          mean = rep(predictions$expectation[i,], each = ns),
+                                          sd = rep(sqrt(predictions$variance[i,]), each = ns)), nrow = ell, byrow = TRUE)
     }
   }
 

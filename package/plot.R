@@ -1044,8 +1044,8 @@ plot_explained <- function(data_basis, type = 'cumulative', q = NULL, ...){
 #'
 #' Plots 2D surface of emulator mean and variance across input space
 #'
-#' @param predictions Either the output of [history_match()], in which case it contains both `$preds` and the corresponding `$design`, or a list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [Predict()] can be provided here.
-#' @param design If `predictions` is the output of [Predict()], or similarly has only components `$Expectation` and `$Variance`, the corresponding set of inputs is required. Defaults to `NULL`, in which case it searches for a design in `predictions`.
+#' @param predictions Either the output of [history_match()], in which case it contains both `$preds` and the corresponding `$design`, or a list containing components `$expectation` and `$variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [predict_em()] can be provided here.
+#' @param design If `predictions` is the output of [predict_em()], or similarly has only components `$expectation` and `$variance`, the corresponding set of inputs is required. Defaults to `NULL`, in which case it searches for a design in `predictions`.
 #' @param inputs Names of inputs to plot on the x and y axis respectively. Defaults to `NULL`, in which case the first two columns of the design are used.
 #' @param output_ind Which column of predictions to use. Defaults to `NULL`, in which case the first output is plotted.
 #' @param plots Which plots to produce. Options are `mean`, `var` and `both` (the default, which plots both the mean and variance).
@@ -1062,13 +1062,13 @@ plot_predictions <- function(predictions, design = NULL, inputs = NULL, output_i
     predictions <- predictions$preds
   }
 
-  # Otherwise assumes that predictions are output of Predict, and have $Expectation and $Variance
-  if (is.null(predictions$Expectation)){
-    stop('Expected predictions to have component $Expectation or $preds$Expectation')
+  # Otherwise assumes that predictions are output of predict_em, and have $expectation and $variance
+  if (is.null(predictions$expectation)){
+    stop('Expected predictions to have component $expectation or $preds$expectation')
   }
 
-  if (is.null(predictions$Variance)){
-    stop('Expected predictions to have component $Variance or $preds$Variance')
+  if (is.null(predictions$variance)){
+    stop('Expected predictions to have component $variance or $preds$variance')
   }
 
   if (is.null(inputs)){
@@ -1087,13 +1087,13 @@ plot_predictions <- function(predictions, design = NULL, inputs = NULL, output_i
     output_ind <- 1
   }
 
-  if (output_ind > ncol(predictions$Expectation)){
+  if (output_ind > ncol(predictions$expectation)){
     stop('Chosen output index too large. Please select a valid output')
   }
 
   plot_df <- data.frame(design[,inputs],
-                        Mean = predictions$Expectation[,output_ind],
-                        Variance = predictions$Variance[,output_ind])
+                        Mean = predictions$expectation[,output_ind],
+                        variance = predictions$variance[,output_ind])
   colnames(plot_df)[1:2] <- c('x', 'y')
 
   if (plots %in% c('both', 'mean')){
@@ -1105,7 +1105,7 @@ plot_predictions <- function(predictions, design = NULL, inputs = NULL, output_i
   }
 
   if (plots %in% c('both', 'var')){
-    plot2 <- ggplot(plot_df, aes(.data$x, .data$y, col = .data$Variance)) +
+    plot2 <- ggplot(plot_df, aes(.data$x, .data$y, col = .data$variance)) +
       geom_point() +
       scale_colour_viridis_c(option = 'A') +
       theme_bw() +

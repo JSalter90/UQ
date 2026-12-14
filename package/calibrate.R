@@ -37,7 +37,7 @@
 #' \item{pass_N}{If 1D implausibility, provides the proportion of points that are in the marginal NROY space for N of the k provided constraints, for N=0,...k.}
 #' \item{threshold}{The implausibility threshold that was used to rule out points.}
 #' \item{design}{The inputs that the implausibility was evaluated at, with a column added to indicate whether each input vector is in the current NROY space, with the wave number appended. E.g., this column is labelled 'NROY1' if `previous_wave` was not provided. If `previous_wave` was provided, appends 'NROYk' for current wave k, and keeps all previous NROYs.}
-#' \item{preds}{The predictions at the provided inputs, including `$Expectation` and `$Variance`. If `true_output` was provided instead, returns this as the expectation, and zeros as the variance.}
+#' \item{preds}{The predictions at the provided inputs, including `$expectation` and `$variance`. If `true_output` was provided instead, returns this as the expectation, and zeros as the variance.}
 #' \item{wave}{The current wave number. Set to 1 if `previous_wave` was not provided, else adds 1 to `previous_wave$wave`.}
 #' 
 #' @export
@@ -175,14 +175,14 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
 
   # Evaluate emulators at design
   if (is.null(true_output)){
-    preds <- Predict(emulator, design)
+    preds <- predict_em(emulator, design)
   }
   
   # If true_output was provided, instead calculate implausibility based on truth (i.e., zero variance)
   else {
     preds <- NULL
-    preds$Expectation <- true_output
-    preds$Variance <- 0*true_output
+    preds$expectation <- true_output
+    preds$variance <- 0*true_output
   }
   
   # If a subset is not selected, use all outputs
@@ -190,11 +190,11 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
   #  obs_inds <- 1:ell
   #}
 
-  if (multivariate & is.null(true_output) & !(length(obs_inds) == ncol(preds$Expectation))){
+  if (multivariate & is.null(true_output) & !(length(obs_inds) == ncol(preds$expectation))){
     impl <- impl_field(preds, data_basis, obs = obs, obs_var = obs_var, disc_var = disc_var, obs_inds = obs_inds, ...)
   }
   
-  else if (multivariate & is.null(true_output) & length(obs_inds) == ncol(preds$Expectation)){
+  else if (multivariate & is.null(true_output) & length(obs_inds) == ncol(preds$expectation)){
     impl <- impl_field_ind(preds, obs = obs, obs_var = obs_var, disc_var = disc_var, ...)
   }
   
@@ -247,8 +247,8 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
 #' 
 #' Applies the decomposition from Salter & Williamson (2022), first calculating the constant term (difference between the observations and its basis representation), and adding the coefficient implausibility.
 #'
-#' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [Predict()] can be provided here.
-#' @param data_basis Object containing the basis used in emulation (`$basis`), of which the first \eqn{q} columns should relate to the q columns of `predictions$Expectation` and `predictions$Variance`.
+#' @param predictions A list containing components `$expectation` and `$variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the q emulated basis vectors. The output of [predict_em()] can be provided here.
+#' @param data_basis Object containing the basis used in emulation (`$basis`), of which the first \eqn{q} columns should relate to the q columns of `predictions$expectation` and `predictions$variance`.
 #' @param obs The observations \eqn{z}, a vector of length \eqn{\ell}. Should not be centered as this happens internally if required, according to `data_basis$ensemble_mean`.
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. In the case of l independent outputs, can be provided as a vector of length l. In the case of the multivariate implausibility, needs to be an lxl matrix.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
@@ -257,7 +257,7 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
 #' @param basis_uncertainty Whether to include the variance from deleted basis vectors. Defaults to `TRUE`.
 #' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \eqn{\ell} degrees of freedom.
 #' 
-#' @returns \item{impl}{Vector of implausibilities corresponding to the rows of Expectation and Variance.}
+#' @returns \item{impl}{Vector of implausibilities corresponding to the rows of expectation and variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
 #' \item{NROY}{Proportion of parameter settings that are not ruled out.}
 #' \item{inNROY}{Vector indicating whether a parameter setting is ruled out.}
@@ -265,16 +265,16 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
 #' @export
 impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_inds = NULL, weightinv = NULL, basis_uncertainty = TRUE, threshold = NULL){
   
-  Expectation <- predictions$Expectation
-  Variance <- predictions$Variance
+  expectation <- predictions$expectation
+  variance <- predictions$variance
   
-  n <- nrow(Expectation) # number of prediction points
-  q <- ncol(Expectation) # number of emulated vectors
+  n <- nrow(expectation) # number of prediction points
+  q <- ncol(expectation) # number of emulated vectors
   Basis <- data_basis$basis[,1:q]
   ell <- nrow(Basis)
 
-  if (!(q == ncol(Variance))){
-    stop('Incorrect number of columns in Variance')
+  if (!(q == ncol(variance))){
+    stop('Incorrect number of columns in variance')
   }
   
   # If a subset is not selected, use all outputs
@@ -360,10 +360,10 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
   #   Basis <- data_basis$basis
   #   
   #   # Append columns of zeros to expectation to represent unemulated directions
-  #   Expectation <- cbind(Expectation, matrix(0, ns, ncol(Basis) - q))
+  #   expectation <- cbind(expectation, matrix(0, ns, ncol(Basis) - q))
   #   
   #   # Append columns with variance for each deleted direction
-  #   Variance <- cbind(Variance, matrix(rep(EstVar, each = ns), ns, ncol(Basis) - q))
+  #   variance <- cbind(variance, matrix(rep(EstVar, each = ns), ns, ncol(Basis) - q))
   # }
   
   R_W <- recon_error(obs, Basis[obs_inds,], weightinv = weightinv)
@@ -380,12 +380,12 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
   
   if (run_in_parallel){
     impl <- as.numeric(parallel::mclapply(1:n, 
-                                          function(i) impl_coeff(Expectation[i,], Variance[i,], ObsProj, WProj, 0*WProj),
+                                          function(i) impl_coeff(expectation[i,], variance[i,], ObsProj, WProj, 0*WProj),
                                           mc.cores = n_cores))
   }
   else {
     impl <- as.numeric(lapply(1:n, 
-                              function(i) impl_coeff(Expectation[i,], Variance[i,], ObsProj, WProj, 0*WProj)))
+                              function(i) impl_coeff(expectation[i,], variance[i,], ObsProj, WProj, 0*WProj)))
   }
   
   impl <- impl + rep(R_W, n)
@@ -408,13 +408,13 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
 #'
 #' Calculates the implausibility (for the \eqn{\ell}-dimensional field) for a set of predictions (expectations, variances) for each output.
 #'
-#' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the emulated outputs. The output of [Predict()] can be provided here.
+#' @param predictions A list containing components `$expectation` and `$variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain the emulated outputs. The output of [predict_em()] can be provided here.
 #' @param obs The observations z, a vector of length l. Should not be centered as this happens internally if required, according to `data_basis$ensemble_mean`.
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. In the case of l independent outputs, can be provided as a vector of length l. In the case of the multivariate implausibility, needs to be an lxl matrix.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
 #' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \eqn{\ell} degrees of freedom.
 #' 
-#' @returns \item{impl}{Vector of implausibilities corresponding to the rows of Expectation and Variance.}
+#' @returns \item{impl}{Vector of implausibilities corresponding to the rows of expectation and variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
 #' \item{NROY}{Proportion of parameter settings that are not ruled out.}
 #' \item{inNROY}{Vector indicating whether a parameter setting is ruled out.}
@@ -422,14 +422,14 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
 #' @export
 impl_field_ind <- function(predictions, obs, obs_var, disc_var = 0, threshold = NULL){
   
-  Expectation <- predictions$Expectation
-  Variance <- predictions$Variance
+  expectation <- predictions$expectation
+  variance <- predictions$variance
   
-  n <- nrow(Expectation) # number of prediction points
-  ell <- ncol(Expectation) # number of emulated vectors
+  n <- nrow(expectation) # number of prediction points
+  ell <- ncol(expectation) # number of emulated vectors
 
-  if (!(ell == ncol(Variance))){
-    stop('Incorrect number of columns in Variance')
+  if (!(ell == ncol(variance))){
+    stop('Incorrect number of columns in variance')
   }
   
   # Check provided observation vector is consistent with the length of the model subset selected 
@@ -482,12 +482,12 @@ impl_field_ind <- function(predictions, obs, obs_var, disc_var = 0, threshold = 
   
   if (run_in_parallel){
     impl <- as.numeric(parallel::mclapply(1:n, 
-                                          function(i) t(obs - Expectation[i,]) %*% get_inverse(W + diag(Variance[i,])) %*% c(obs - Expectation[i,]),
+                                          function(i) t(obs - expectation[i,]) %*% get_inverse(W + diag(variance[i,])) %*% c(obs - expectation[i,]),
                                           mc.cores = n_cores))
   }
   else {
     impl <- as.numeric(lapply(1:n, 
-                       function(i) t(obs - Expectation[i,]) %*% get_inverse(W + diag(Variance[i,])) %*% c(obs - Expectation[i,])))
+                       function(i) t(obs - expectation[i,]) %*% get_inverse(W + diag(variance[i,])) %*% c(obs - expectation[i,])))
   }
   
   if (is.null(threshold)){
@@ -508,36 +508,36 @@ impl_field_ind <- function(predictions, obs, obs_var, disc_var = 0, threshold = 
 #'
 #' Calculates the coefficient implausibility for a single input vector x, given projected observations and error matrices.
 #'
-#' @param Expectation Length q vector with emulator expectations.
-#' @param Variance Length q vector with emulator variances.
-#' @param obs Vector of projected observations, must be the same length as `Expectation` and `Variance`.
+#' @param expectation Length q vector with emulator expectations.
+#' @param variance Length q vector with emulator variances.
+#' @param obs Vector of projected observations, must be the same length as `expectation` and `variance`.
 #' @param obs_var Projected observation error variance matrix, must have dimension qxq.
 #' @param disc_var Projected discrepancy variance matrix, must have dimension qxq.
 #'  
 #' @returns The coefficient implausibility.
 #'
 #' @export
-impl_coeff <- function(Expectation, Variance, obs, obs_var, disc_var){
+impl_coeff <- function(expectation, variance, obs, obs_var, disc_var){
   
-  if (!(length(Expectation) == length(Variance))){
+  if (!(length(expectation) == length(variance))){
     stop('Emulator expectation and variance have different dimensions')
   }
   
-  if (!(length(Expectation) == length(obs))){
+  if (!(length(expectation) == length(obs))){
     stop('Emulator expectation and projected observations have different dimensions')
   }
   
-  if (!(length(Expectation) == nrow(obs_var))){
+  if (!(length(expectation) == nrow(obs_var))){
     stop('Emulator expectation and projected observation error matrix have different dimensions')
   }
   
-  if (!(length(Expectation) == nrow(disc_var))){
+  if (!(length(expectation) == nrow(disc_var))){
     stop('Emulator expectation and projected discrepancy matrix have different dimensions')
   }
   
-  V <- obs_var + disc_var + diag(Variance)
+  V <- obs_var + disc_var + diag(variance)
   Q <- chol(V)
-  proj.output <- Expectation
+  proj.output <- expectation
   y <- backsolve(Q, as.vector(obs - proj.output), transpose = TRUE)
   impl <- crossprod(y,y)
   return(impl)
@@ -554,7 +554,7 @@ impl_coeff <- function(Expectation, Variance, obs, obs_var, disc_var){
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
 #' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \eqn{\ell} degrees of freedom.
 #'
-#' @returns \item{impl}{Vector of implausibilities corresponding to the rows of Expectation and Variance.}
+#' @returns \item{impl}{Vector of implausibilities corresponding to the rows of expectation and variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
 #' \item{NROY}{Proportion of parameter settings that are not ruled out.}
 #' \item{inNROY}{Vector indicating whether a parameter setting is ruled out.}
@@ -618,8 +618,8 @@ impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold =
 #'
 #' Calculates the 1D implausibility for 1 or more metrics
 #'
-#' @param predictions A list containing components `$Expectation` and `$Variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain different outputs. The output of [Predict()] can be provided here.
-#' @param obs The observations. Can be a single value or a vector. Its length needs to match the number of columns in `predictions$Expectations`.
+#' @param predictions A list containing components `$expectation` and `$variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain different outputs. The output of [predict_em()] can be provided here.
+#' @param obs The observations. Can be a single value or a vector. Its length needs to match the number of columns in `predictions$expectation`.
 #' @param obs_var Observation error variance. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. Else should be a vector with the same length as `obs`.
 #' @param disc_var Discrepancy variance. Defaults to zero as this may be included in `obs_var`. The same rules apply as for providing `obs_var`. 
 #' @param kmax Which kth-max implausibility to use to define NROY space. Defaults to 1 (i.e. use the maximum implausibility across all outputs to classify an input).
@@ -635,14 +635,14 @@ impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold =
 #' @export
 impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 3){
   
-  Expectation <- predictions$Expectation
-  Variance <- predictions$Variance
+  expectation <- predictions$expectation
+  variance <- predictions$variance
   
   # Number of outputs
-  ell <- ncol(Expectation)
+  ell <- ncol(expectation)
   
   # Number of prediction points
-  n <- nrow(Expectation)
+  n <- nrow(expectation)
   
   if (is.null(ell)){
     ell <- 1
@@ -674,12 +674,12 @@ impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 
   # Calculate implausibility
   if (run_in_parallel){
     impl <- parallel::mclapply(1:ell, 
-                               function(k) impl1D(Expectation[,k], Variance[,k], obs[k], obs_var[k], disc_var[k]),
+                               function(k) impl1D(expectation[,k], variance[,k], obs[k], obs_var[k], disc_var[k]),
                                mc.cores = n_cores)
   }
   else {
     impl <- lapply(1:ell, 
-                   function(k) impl1D(Expectation[,k], Variance[,k], obs[k], obs_var[k], disc_var[k]))
+                   function(k) impl1D(expectation[,k], variance[,k], obs[k], obs_var[k], disc_var[k]))
   }
 
   impl <- matrix(unlist(impl), n, ell)
@@ -875,15 +875,15 @@ choose_design <- function(candidate_points, n_new, reps = 100){
 #' @param disc_var 
 impl_field_recon <- function(predictions, data_basis, obs, obs_var, disc_var = 0){
   
-  Expectation <- predictions$Expectation
-  Variance <- predictions$Variance
+  expectation <- predictions$expectation
+  variance <- predictions$variance
   
-  n <- nrow(Expectation)
-  q <- ncol(Expectation)
+  n <- nrow(expectation)
+  q <- ncol(expectation)
   ell <- nrow(data_basis$basis)
   
-  if (!(q == ncol(Variance))){
-    stop('Incorrect number of columns in Variance')
+  if (!(q == ncol(variance))){
+    stop('Incorrect number of columns in variance')
   }
   
   # If provided single variance(s), assume iid
@@ -907,8 +907,8 @@ impl_field_recon <- function(predictions, data_basis, obs, obs_var, disc_var = 0
   
   impl <- rep(NA, n)
   for (i in 1:n){
-    recon_mean <- recon(Expectation[i,], data_basis$basis[,1:q]) + data_basis$ensemble_mean
-    recon_var <- data_basis$basis[,1:q] %*% diag(Variance[i,]) %*% t(data_basis$basis[,1:q])
+    recon_mean <- recon(expectation[i,], data_basis$basis[,1:q]) + data_basis$ensemble_mean
+    recon_var <- data_basis$basis[,1:q] %*% diag(variance[i,]) %*% t(data_basis$basis[,1:q])
     impl[i] <- t(obs - recon_mean) %*% solve(recon_var + obs_var + disc_var + BasisVar) %*% c(obs - recon_mean)
   }
   
