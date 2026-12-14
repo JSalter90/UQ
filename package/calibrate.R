@@ -704,13 +704,15 @@ impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 
 }
 
 
-#' Title
+#' 1D implausiblity
+#' 
+#' Calculates the implausibility for a single output, at a single input location.
 #'
-#' @param expectation 
-#' @param variance 
-#' @param obs 
-#' @param obs_var 
-#' @param disc_var 
+#' @param expectation Emulator expectation
+#' @param variance Emulator variance
+#' @param obs Observation
+#' @param obs_var Observation error variance
+#' @param disc_var Discrepancy variance
 #'
 #' @returns
 #'
@@ -864,15 +866,17 @@ choose_design <- function(candidate_points, n_new, reps = 100){
 
 
 
-#### For testing only: not exported ####
-#' Instead of calculating via coeff + recon_error, could reconstruct everything
-#' Should be identical
+#' Implausibility by reconstruction
+#' 
+#' Instead of calculating via coeff + recon_error, could reconstruct everything. Should be identical
 #'
-#' @param predictions 
-#' @param data_basis 
-#' @param obs 
-#' @param obs_var 
-#' @param disc_var 
+#' @param predictions A list containing components `$expectation` and `$variance`, where each provide the emulator expectation/variance for a set of inputs, where the rows contains the expectations/variances for different inputs, and the columns contain different outputs. The output of [predict_em()] can be provided here.
+#' @param data_basis Object created by [create_data_basis()], containing basis, centred fields, and other information
+#' @param obs The observations. Can be a single value or a vector. Its length needs to match the number of columns in `predictions$expectation`.
+#' @param obs_var Observation error variance. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. Else should be a vector with the same length as `obs`.
+#' @param disc_var Discrepancy variance. Defaults to zero as this may be included in `obs_var`. The same rules apply as for providing `obs_var`. 
+#' 
+#' 
 impl_field_recon <- function(predictions, data_basis, obs, obs_var, disc_var = 0){
   
   expectation <- predictions$expectation
