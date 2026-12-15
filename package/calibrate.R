@@ -99,7 +99,7 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
     }
     else {
       if (ncol(true_output) > 1){
-        stop('1 observation provided, but more than 1 outputs')
+        stop('1 observation provided, but more than 1 output')
       }
     }
     multivariate <- FALSE
@@ -170,6 +170,11 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
   if (!(is.null(previous_wave))){
     current_nroy <- paste0('NROY',wave-1)
     nroy_inds <- which(previous_wave$design[,current_nroy])
+    
+    if (length(nroy_inds) == 0){
+      stop('previous_wave NROY space is empty. Return to previous wave and sample more points (if small but non-zero), or revisit error assumptions.')
+    }
+    
     design <- previous_wave$design[nroy_inds,]
   }
 
