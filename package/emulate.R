@@ -1,6 +1,3 @@
-cols_validate <- c('darkgrey', viridis::viridis(100)[31], viridis::viridis(100)[81])
-cols_good <- viridis::viridis(100)[65]
-
 #' Training emulators
 #'
 #' A function for fitting 1 or more emulators.
@@ -302,7 +299,7 @@ fit_emulators <- function(em_data, method = 'rgasp', input = NULL, output = NULL
 #'
 #' By default, uses the same set of inputs as the original emulator (as only these are stored in the training data). To override this, a different training dataset can be provided here.
 #'
-#' @param emulators A list of emulators, likely the output of [fit_emulators()].
+#' @param emulator A list of emulators, likely the output of [fit_emulators()].
 #' @param response The name of the output to be emulated.
 #' @param em_data A data frame containing the training data, with column(s) relating to all inputs and a column for the output to be emulated. Defaults to `NULL`, in which case inherits the training data from the previously fitted emulator. Can provide different set of inputs here.
 #' @param method Which method to use for fitting the emulator(s). Defaults to rgasp `RobustGaSP`. Other options hetGP, gp, dgp (both use `dgpsi`).
@@ -311,32 +308,32 @@ fit_emulators <- function(em_data, method = 'rgasp', input = NULL, output = NULL
 #' @returns A list of emulators, with the emulator relating to `response` replaced with the new fitted emulator.
 #'
 #' @export
-refit_emulator <- function(emulators, response, em_data = NULL, method = 'rgasp', ...){
+refit_emulator <- function(emulator, response, em_data = NULL, method = 'rgasp', ...){
 
-  n_em <- length(emulators)
-  all_responses <- unlist(lapply(1:n_em, function(k) emulators[[k]]$response))
+  n_em <- length(emulator)
+  all_responses <- unlist(lapply(1:n_em, function(k) emulator[[k]]$response))
   em_ind <- which(all_responses == response)
 
   if (length(em_ind) == 0){
-    stop('response is not consistent with any component of emulators')
+    stop('response is not consistent with any component of emulator')
   }
 
   if (length(em_ind) > 1){
-    stop('Chosen response has multiple matches in emulators, unclear which to replace')
+    stop('Chosen response has multiple matches in emulator, unclear which to replace')
   }
 
   # Extract training data, if an alternative em_data is not provided
   if (is.null(em_data)){
-    em_data <- emulators[[em_ind]]$train_data
+    em_data <- emulator[[em_ind]]$train_data
   }
 
   # Fit new emulator
   new_em <- fit_emulators(em_data, method = method, ...)
 
   # Replace in emulators
-  emulators[[em_ind]] <- new_em
+  emulator[[em_ind]] <- new_em
 
-  return(emulators)
+  return(emulator)
 }
 
 
@@ -345,17 +342,17 @@ refit_emulator <- function(emulators, response, em_data = NULL, method = 'rgasp'
 #' 
 #' Function for extracting output names for each emulator in a list
 #'
-#' @param emulators A list of emulators.
+#' @param emulator A list of emulators.
 #'
 #' @returns Character vector
 #'
 #' @export
-get_output_names <- function(emulators){
-  if (is.null(emulators$response)){
-    unlist(lapply(1:length(emulators), function(k) emulators[[k]]$response))
+get_output_names <- function(emulator){
+  if (is.null(emulator$response)){
+    unlist(lapply(1:length(emulator), function(k) emulator[[k]]$response))
   }
   else {
-    emulators$response
+    emulator$response
   }
 }
 
@@ -874,11 +871,11 @@ predict_em <- function(emulator, design, n_cores = ceiling(parallel::detectCores
 #' @noRd
 predict_single <- function(emulator, design){
 
-  # Check whether all required inputs are contained in design
-  if (any(!(emulator$inputs %in% colnames(design)))){
-    #### extract which are missing ####
-    #missing_inputs <- ...
-    stop(paste('Required input ', missing_inputs, 'not found in design'))
+  # Check all required inputs have been provided
+  all_inputs <- colnames(emulator$train_data)[-ncol(emulator$train_data)]
+  if (!(all(all_inputs %in% colnames(design)))){
+    missing_inputs <- all_inputs[which(!(all_inputs %in% colnames(design)))]
+    stop(paste('design is missing the following inputs that were used to train emulator, please provide:', paste(missing_inputs, collapse = ', ')))
   }
 
   if (emulator$method == 'rgasp'){
@@ -1187,10 +1184,10 @@ validate_single <- function(emulator, val_data, interval = 0.95, by_index = FALS
   preds$In95 <- preds$truth >= preds$lower & preds$truth <= preds$upper
   perc_outside <- round(sum(preds$In95 == FALSE) / length(preds$In95) * 100, 1)
 
-  cols <- cols_validate
+  cols <- c('darkgrey', viridis::viridis(100)[31], viridis::viridis(100)[81])
   # Ensuring good points still coloured green if no points outside
   if (perc_outside == 0){
-    cols[2:3] <- cols_validate[3]
+    cols[2:3] <- cols[3]
   }
 
   if (by_index){
@@ -1444,10 +1441,10 @@ leave_one_out_single <- function(emulator, interval = 0.95, by_index = FALSE, by
   loo_preds$In95 <- loo_preds$truth >= loo_preds$lower & loo_preds$truth <= loo_preds$upper
   perc_outside <- round(sum(loo_preds$In95 == FALSE) / length(loo_preds$In95) * 100, 1)
 
-  cols <- cols_validate
+  cols <- c('darkgrey', viridis::viridis(100)[31], viridis::viridis(100)[81])
   # Ensuring good points still coloured green if no points outside
   if (perc_outside == 0){
-    cols[2:3] <- cols_validate[3]
+    cols[2:3] <- cols[3]
   }
 
   if (by_index){
@@ -1634,10 +1631,10 @@ validate_summary <- function(emulator, design, data_basis, interval = 0.95, outp
   plot_df$In95 <- plot_df$Truth >= plot_df$Lower & plot_df$Truth <= plot_df$Upper
   perc_outside <- round(sum(plot_df$In95 == FALSE) / length(plot_df$In95) * 100, 1)
 
-  cols <- cols_validate
+  cols <- c('darkgrey', viridis::viridis(100)[31], viridis::viridis(100)[81])
   # Ensuring good points still coloured green if no points outside
   if (perc_outside == 0){
-    cols[2:3] <- cols_validate[3]
+    cols[2:3] <- cols[3]
   }
 
   if (by_index){
