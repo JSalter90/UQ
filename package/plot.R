@@ -324,10 +324,49 @@ plot_data <- function(data, output_grid = NULL, add_mean = TRUE, data_inds = NUL
   }
 
   else if (length(input_names) == 3){
-
+    plot_df <- data.frame(Input = input_values[,1],
+                          Variable1 = input_values[,2],
+                          Variable2 = input_values[,3],
+                          Output = c(SimOutput[output_inds,data_inds] + mu),
+                          Run = rep(data_inds, each = length(output_inds)),
+                          Colour = rep(col_vec, each = length(output_inds)))
+    
+    if (mean_only){
+      plot_df$Run <- 'Mean'
+    }
+    
+    plot <- ggplot(plot_df, aes(x = .data$Input, y = .data$Output, linetype = as.factor(.data$Run), col = .data$Colour)) +
+      geom_line() +
+      labs(x = input_names[1], y = input_names[2]) +
+      scale_linetype_manual(values = rep(1, length(data_inds)), guide = 'none') +
+      facet_grid(.data$Variable2 ~ .data$Variable1, scales = 'free_y') +
+      theme_bw()
+    
+    if (is.null(levels(col_vec))){
+      plot <- plot +
+        viridis::scale_colour_viridis() +
+        labs(col = '')
+    }
+    
+    else {
+      plot <- plot +
+        viridis::scale_colour_viridis(discrete = TRUE) +
+        labs(col = '')
+    }
+    
+    if (!(add_col_legend)){
+      plot <- plot +
+        theme(legend.position = 'none')
+    }
+    
+    if (!(is.null(obs))){
+      obs <- data.frame(Input = input_values[,1],
+                        Variable1 = input_values[,2],
+                        Variable2 = input_values[,3],
+                        Output = obs)
+      plot <- plot + geom_line(data = obs, aes(x = .data$Input, y = .data$Output), col = 'red', linetype = 1, linewidth = 1.5)
+    }
   }
-
-
 
   return(plot)
 }
@@ -742,7 +781,7 @@ plot_samples <- function(data, output_grid = NULL, emulator = NULL, design = NUL
       plot <- plot +
         geom_line(data = truth_data) +
         scale_linetype_manual(values = c(1, 1, 2, 1)) +
-        scale_colour_manual(values = c('grey', 'darkred', 'darkred', cols_good))
+        scale_colour_manual(values = c('grey', 'darkred', 'darkred', viridis::viridis(100)[65]))
     }
 
     # If obs provided, add
@@ -751,20 +790,20 @@ plot_samples <- function(data, output_grid = NULL, emulator = NULL, design = NUL
                              Output = c(obs),
                              s = max(plot_df$s)-2,
                              Run = rep(data_inds, each = length(output_inds)),
-                             Type = 'Observation')
+                             Type = 'Observations')
       plot <- plot +
         geom_line(data = obs_data, aes(x = .data$Input, y = .data$Output))
 
       if (is.null(truth)){
         plot <- plot +
           scale_linetype_manual(values = c(1, 1, 2, 1)) +
-          scale_colour_manual(values = c('grey', 'darkred', 'darkred', cols_validate[2]))
+          scale_colour_manual(values = c('grey', 'darkred', 'darkred', viridis::viridis(100)[31]))
       }
-
+      
       else {
         plot <- plot +
           scale_linetype_manual(values = c(1, 1, 2, 1, 1)) +
-          scale_colour_manual(values = c('grey', 'darkred', 'darkred', cols_good, cols_validate[2]))
+          scale_colour_manual(values = c('grey', 'darkred', 'darkred', viridis::viridis(100)[65], viridis::viridis(100)[31]))
       }
     }
   }
@@ -806,7 +845,7 @@ plot_samples <- function(data, output_grid = NULL, emulator = NULL, design = NUL
       plot <- plot +
         geom_line(data = truth_data) +
         scale_linetype_manual(values = c(1, 1, 2, 1)) +
-        scale_colour_manual(values = c('grey', 'darkred', 'darkred', cols_good))
+        scale_colour_manual(values = c('grey', 'darkred', 'darkred', viridis::viridis(100)[65]))
     }
 
     if (!(is.null(obs))){
@@ -815,7 +854,7 @@ plot_samples <- function(data, output_grid = NULL, emulator = NULL, design = NUL
                              Output = c(obs),
                              s = max(plot_df$s)-2,
                              Run = rep(data_inds, each = length(output_inds)),
-                             Type = 'Observation')
+                             Type = 'Observations')
 
       plot <- plot +
         geom_line(data = obs_data)
@@ -823,13 +862,13 @@ plot_samples <- function(data, output_grid = NULL, emulator = NULL, design = NUL
       if (is.null(truth)){
         plot <- plot +
           scale_linetype_manual(values = c(1, 1, 2, 1)) +
-          scale_colour_manual(values = c('grey', 'darkred', 'darkred', cols_validate[2]))
+          scale_colour_manual(values = c('grey', 'darkred', 'darkred', viridis::viridis(100)[31]))
       }
-
+      
       else {
         plot <- plot +
           scale_linetype_manual(values = c(1, 1, 2, 1, 1)) +
-          scale_colour_manual(values = c('grey', 'darkred', 'darkred', cols_good, cols_validate[2]))
+          scale_colour_manual(values = c('grey', 'darkred', 'darkred', viridis::viridis(100)[65], viridis::viridis(100)[31]))
       }
     }
   }
@@ -846,7 +885,7 @@ plot_samples <- function(data, output_grid = NULL, emulator = NULL, design = NUL
 #' @param x Name of variable to plot on the x axis. Defaults to `NULL`, which selects the 1st column of `data`.
 #' @param y Name of variable to plot on the y axis. Defaults to `NULL`, which selects the 2nd column of `data`.
 #' @param col Name of variable to colour points by. Defaults to `NULL`, i.e. colours all points the same.
-#' @param obs Observation to plot. Can be a data frame or matrix with 1 row with column names corresponding to `x`, `y`. If these names aren't found (because not present, or because a numeric vector was provided instead), the first 2 entries are used.
+#' @param obs Observations to plot. Can be a data frame or matrix with 1 row with column names corresponding to `x`, `y`. If these names aren't found (because not present, or because a numeric vector was provided instead), the first 2 entries are used.
 #' @param obs_var Observation variance for plotting uncertainty. Can be a data frame or matrix with 1 row with column names corresponding to `x`, `y`. If these names aren't found (because not present, or because a numeric vector was provided instead), the first 2 entries are used.
 #' @param interval If `obs` and `obs_var` are provided, plots observational error at chosen level. Defaults to 0.95, can be in (0,1).
 #'
@@ -1176,7 +1215,7 @@ plot_NROY <- function(design, k = NULL, NROY = NULL, impl = NULL, truth = NULL){
   size <- ifelse(nrow(design) < 1000, 2, 0.5)
 
   # If all points are in NROY, remove FALSE from colour scale
-  cols <- cols_validate[-1]
+  cols <- c(viridis::viridis(100)[31], viridis::viridis(100)[81])
   if (sum(design$NROY) == nrow(design)){
     cols <- cols[2]
   }
@@ -1241,7 +1280,7 @@ plot_NROY <- function(design, k = NULL, NROY = NULL, impl = NULL, truth = NULL){
         theme_bw() +
         theme(legend.position = "bottom") +
         labs(col = 'Implausibility') +
-        scale_fill_manual(values = cols_validate, guide = 'none') +
+        scale_fill_manual(values = c('darkgrey', viridis::viridis(100)[31], viridis::viridis(100)[81]), guide = 'none') +
         viridis::scale_color_viridis()
     }
 
