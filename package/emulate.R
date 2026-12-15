@@ -1,15 +1,4 @@
-#' Functions for building and validating emulators
-
-# Some preamble
-# Setting number of cores for parallel emulator training, prediction etc.
-n_cores <- ceiling(parallel::detectCores()/2)
-
-# On some systems, parallel::mclapply doesn't seem to work
-# To override parallel behaviour, set run_in_parallel to FALSE in global environment, and the code instead uses lapply
-run_in_parallel <- TRUE
-
 cols_validate <- c('darkgrey', viridis::viridis(100)[31], viridis::viridis(100)[81])
-
 cols_good <- viridis::viridis(100)[65]
 
 #' Training emulators
@@ -30,13 +19,15 @@ cols_good <- viridis::viridis(100)[65]
 #' @param mean_fn Mean function for each emulator. Defaults to 'constant', can be set as 'linear' or given a specific formula.
 #' @param covariance Covariance function. Defaults to `matern5_2`. If fitting multiple emulators, can be provided as a vector of the same length, otherwise assumes the same inputs are used for each output.
 #' @param nugget Logical, whether to estimate a nugget. Defaults to `TRUE`. If fitting multiple emulators, can be provided as a vector of the same length, otherwise assumes the same inputs are used for each output.
+#' @param n_cores Number of cores to use for parallel emulator fitting. Defaults to `ceiling(parallel::detectCores()/2)`. To switch from `mclapply` to `lapply`, set to 1.
 #' @param ... arguments for [build_gasp()], [build_het()], [build_gp()] or [build_dgp()].
 #'
 #' @returns A list of emulators. See [build_gasp()], [build_het()], [build_gp()], [build_dgp()] for the specific output given by each emulator type.
 #'
 #' @export
 fit_emulators <- function(em_data, method = 'rgasp', input = NULL, output = NULL, output_cols = NULL,
-                          mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, ...){
+                          mean_fn = 'constant', covariance = 'matern5_2', nugget = TRUE, 
+                          n_cores = ceiling(parallel::detectCores()/2), ...){
 
   n <- nrow(em_data)
   p1 <- ncol(em_data)
@@ -245,7 +236,7 @@ fit_emulators <- function(em_data, method = 'rgasp', input = NULL, output = NULL
     }
 
     else {
-      if (run_in_parallel){
+      if (n_cores > 1){
         ems <- parallel::mclapply(1:n_em,
                                   function(k) build_gasp(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], nugget = nugget[k], ...),
                                   mc.cores = n_cores)
@@ -285,7 +276,7 @@ fit_emulators <- function(em_data, method = 'rgasp', input = NULL, output = NULL
     }
 
     else {
-      if (run_in_parallel){
+      if (n_cores > 1){
         ems <- parallel::mclapply(1:n_em,
                                   function(k) build_het(response = output_names[k], em_data = em_data, input = input[[k]], mean_fn = mean_fn[k], covariance = covariance[k], ...),
                                   mc.cores = n_cores)
@@ -350,7 +341,7 @@ refit_emulator <- function(emulators, response, em_data = NULL, method = 'rgasp'
 
 
 
-#' Output names.
+#' Output names
 #' 
 #' Function for extracting output names for each emulator in a list
 #'
@@ -727,7 +718,7 @@ build_gp <- function(response, em_data, input = NULL, mean_fn = 'constant', cova
 }
 
 
-#' Building a single GP emulator using dgpsi
+#' Building a single DGP emulator using dgpsi
 #'
 #' Given emulator assumptions and training data, fits an emulator for the selected output using [dgpsi::dgp()].
 #'
@@ -809,6 +800,7 @@ build_dgp <- function(response, em_data, input = NULL, mean_fn = 'constant', cov
 #'
 #' @param emulator A single emulator, or list of emulators, usually fitted with [fit_emulators()] or calls of specific functions like [build_gasp()].
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators.
+#' @param n_cores Number of cores to use for parallel emulator fitting. Defaults to `ceiling(parallel::detectCores()/2)`. To switch from `mclapply` to `lapply`, set to 1.
 #'
 #' @returns \item{expectation}{A matrix containing emulator expectations, where the rows correspond to the rows of `design`, and the columns correspond to `emulator`.}
 #' \item{variance}{A matrix containing emulator variances, arranged in same way as `expectation`.}
@@ -817,7 +809,7 @@ build_dgp <- function(response, em_data, input = NULL, mean_fn = 'constant', cov
 #'
 #' @examples
 #' # example code
-predict_em <- function(emulator, design){
+predict_em <- function(emulator, design, n_cores = ceiling(parallel::detectCores()/2)){
 
   # Find number of emulators
   if (!(is.null(emulator$method))){
@@ -846,7 +838,7 @@ predict_em <- function(emulator, design){
   }
 
   else {
-    if (run_in_parallel){
+    if (n_cores > 1){
       preds <- parallel::mclapply(1:n_em,
                                   function(k) predict_single(emulator[[k]], design),
                                   mc.cores = n_cores)
@@ -879,12 +871,13 @@ predict_em <- function(emulator, design){
 #'
 #' @returns Emulator expectation and variance at each design point.
 #'
+#' @noRd
 predict_single <- function(emulator, design){
 
   # Check whether all required inputs are contained in design
   if (any(!(emulator$inputs %in% colnames(design)))){
     #### extract which are missing ####
-    missing_inputs <- ...
+    #missing_inputs <- ...
     stop(paste('Required input ', missing_inputs, 'not found in design'))
   }
 
@@ -934,7 +927,7 @@ predict_het <- function(emulator, design){
   col_names <- colnames(emulator$train_data)[-ncol(emulator$train_data)]
   design <- design[,col_names]
 
-  try(hetGP::predict(emulator$em, as.matrix(design)), silent = TRUE)
+  #try(hetGP::predict(emulator$em, as.matrix(design)), silent = TRUE)
 
   if (emulator$mean_fn == 'constant'){
     preds <- predict(emulator$em, as.matrix(design))
@@ -1054,12 +1047,13 @@ predict_dgp <- function(emulator, design){
 #' @param by_input Whether to additionally produce plots with each input in turn on the x axis. Defaults to `FALSE`.
 #' @param obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
 #' @param obs_var Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
+#' @param n_cores Number of cores to use for parallel emulator fitting. Defaults to `ceiling(parallel::detectCores()/2)`. To switch from `mclapply` to `lapply`, set to 1.
 #'
 #' @returns
 #' @export
 #'
 #' @examples
-validate <- function(emulator, val_data, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL){
+validate <- function(emulator, val_data, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL, n_cores = ceiling(parallel::detectCores()/2)){
 
   if (interval <= 0 | interval >= 1){
     stop('interval must be between 0 and 1')
@@ -1105,7 +1099,7 @@ validate <- function(emulator, val_data, interval = 0.95, by_index = FALSE, by_i
   }
 
   else {
-    if (run_in_parallel){
+    if (n_cores > 1){
       plot <- parallel::mclapply(1:n_em,
                                  function(k) validate_single(emulator[[k]], val_data, interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]),
                                  mc.cores = n_cores)
@@ -1143,7 +1137,7 @@ validate <- function(emulator, val_data, interval = 0.95, by_index = FALSE, by_i
 #'
 #' @returns Plot(s).
 #'
-#' @export
+#' @noRd
 validate_single <- function(emulator, val_data, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL){
 
   if (interval <= 0 | interval >= 1){
@@ -1247,10 +1241,10 @@ validate_single <- function(emulator, val_data, interval = 0.95, by_index = FALS
   }
 
   if (by_input){
-    plot_data <- data.frame(design, as.data.frame(preds))
-    plot_data$ind <- NULL
-    plot_data <- reshape2::melt(plot_data, id.vars = c('mean', 'lower', 'upper', 'truth', 'In95'))
-    plot2 <- ggplot(plot_data, aes(x = .data$value, y = .data$mean)) +
+    plot_df <- data.frame(design, as.data.frame(preds))
+    plot_df$ind <- NULL
+    plot_df <- reshape2::melt(plot_df, id.vars = c('mean', 'lower', 'upper', 'truth', 'In95'))
+    plot2 <- ggplot(plot_df, aes(x = .data$value, y = .data$mean)) +
       geom_errorbar(aes(ymin = .data$lower, ymax = .data$upper), col = cols[1]) +
       geom_point(col = cols[1]) +
       geom_point(aes(x = .data$value, y = .data$truth, col = .data$In95)) +
@@ -1297,12 +1291,13 @@ validate_single <- function(emulator, val_data, interval = 0.95, by_index = FALS
 #' @param by_input Whether to additionally produce plots with each input in turn on the x axis. Defaults to `FALSE`.
 #' @param obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
 #' @param obs_var Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
+#' @param n_cores Number of cores to use for parallel emulator fitting. Defaults to `ceiling(parallel::detectCores()/2)`. To switch from `mclapply` to `lapply`, set to 1.
 #'
 #' @returns Leave-one-out plots for each emulator.
 #' @export
 #'
 #' @examples
-leave_one_out <- function(emulator, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL){
+leave_one_out <- function(emulator, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL, n_cores = ceiling(parallel::detectCores()/2)){
 
   # Find number of emulators
   if (!(is.null(emulator$method))){
@@ -1344,7 +1339,7 @@ leave_one_out <- function(emulator, interval = 0.95, by_index = FALSE, by_input 
   }
 
   else {
-    if (run_in_parallel){
+    if (n_cores > 1){
       plot <- parallel::mclapply(1:n_em,
                                  function(k) leave_one_out_single(emulator[[k]], interval = interval, by_index = by_index, by_input = by_input, obs = obs[k], obs_var = obs_var[k]),
                                  mc.cores = n_cores)
@@ -1371,7 +1366,7 @@ leave_one_out <- function(emulator, interval = 0.95, by_index = FALSE, by_input 
 
 
 
-#' Leave-one-out
+#' A single leave-one-out prediction
 #'
 #'
 #'
@@ -1384,7 +1379,7 @@ leave_one_out <- function(emulator, interval = 0.95, by_index = FALSE, by_input 
 #'
 #' @returns Leave-one-out plot(s).
 #'
-#' @export
+#' @noRd
 leave_one_out_single <- function(emulator, interval = 0.95, by_index = FALSE, by_input = FALSE, obs = NULL, obs_var = NULL){
 
   if (interval <= 0 | interval >= 1){
@@ -1548,12 +1543,13 @@ leave_one_out_single <- function(emulator, interval = 0.95, by_index = FALSE, by
 #' @param design Data frame of input vectors and true simulator output corresponding to each output in `emulator`. Set of input vectors used to evaluate the emulators, and plot the emulator predictions vs the truth.
 #' @param data_basis Output of [create_data_basis()]
 #' @param interval Prediction interval to plot as error bars. Defaults to 0.95, can be in (0,1).
-#' @param output_inds Indices of locations (across the output field) to average over. Defaults to NULL, which uses all outputs
-#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `data` or `data$centred_field`. If NULL, plots all contained in `data_basis`.
+#' @param output_inds Indices of locations (across the output field) to average over. Defaults to `NULL`, which uses all outputs
+#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `data` or `data$centred_field`. If `NULL`, plots all contained in `data_basis`.
 #' @param plot_sum Whether to plot as the sum or mean (default).
 #' @param by_index Whether the x axis should be the true simulator output (`FALSE`, the default) or the training point index.
 #' @param obs Observation vector. If provided, adds horizontal and/or vertical lines to show the location of the observation(s) relative to the emulator predictions. Defaults to `NULL`.
 #' @param obs_var Observation variance vector. If provided, adds horizontal and/or vertical dashed lines representing 100*interval % uncertainty around the observation(s), assuming Normality. Defaults to `NULL`.
+#' @param ns Number of samples. Defaults to 1000.
 #'
 #' @returns Validation plot comparing truth and emulator samples
 #'

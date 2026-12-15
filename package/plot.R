@@ -103,10 +103,10 @@ plot_basis <- function(data_basis, q = 9, output_inds = NULL){
 #' @param data Either an ell x n matrix or data frame, where the rows correspond to output dimensions and columns correspond to different simulations, or the output of [create_data_basis()]
 #' @param output_grid Optional. Provides labels for each input, which are used to determine whether to plot as a single curve, multiple curves, or a 2D field.
 #' @param add_mean Whether to add the mean (default), or plot the centred data.
-#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `data` or `data$centred_field`. If NULL, plots all contained in `data_basis`.
-#' @param output_inds Which output locations to plot, corresponding to the rows of `data` or `data$centred_field` If NULL, plots all.
+#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `data` or `data$centred_field`. If `NULL`, plots all contained in `data_basis`.
+#' @param output_inds Which output locations to plot, corresponding to the rows of `data` or `data$centred_field` If `NULL`, plots all.
 #' @param obs Optional. If provided, a vector with length equal to the number of rows of `data` or `data$centred_field`, to be plotted in red over the other simulations.
-#' @param mean_only If TRUE, plots the ensemble mean instead of every simulation.
+#' @param mean_only If `TRUE`, plots the ensemble mean instead of every simulation.
 #' @param col_vec Optional. If provided, gives a colour scale for the different simulations. Should be a vector with length equal to the number of columns of `data$centred_field`. Can be a continuous set of values or a factor with any number of levels.
 #'
 #' @returns Plot of simulator output.
@@ -340,8 +340,8 @@ plot_data <- function(data, output_grid = NULL, add_mean = TRUE, data_inds = NUL
 #' @param data_basis Output of [create_data_basis()]
 #' @param q Single value indicating where to truncate `data_basis$basis`, defaults to 1.
 #' @param obs Optional. If provided, overlays the residual for the reconstruction of this field. Should be uncentred, i.e., the function removes `data_basis$ensemble_mean` automatically.
-#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `data_basis$centred_field`. If NULL, plots all contained in `data_basis`.
-#' @param output_inds Which output locations to plot, corresponding to the rows of `data_basis$centred_field` If NULL, plots all.
+#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `data_basis$centred_field`. If `NULL`, plots all contained in `data_basis`.
+#' @param output_inds Which output locations to plot, corresponding to the rows of `data_basis$centred_field` If `NULL`, plots all.
 #' @param col_vec Optional. If provided, gives a colour scale for the different simulations. Should be a vector with length equal to the number of columns of `data_basis$centred_field`. Can be a continuous set of values or a factor with any number of levels.
 #' @param ... Options to pass to [recon_field()]
 #'
@@ -381,23 +381,21 @@ plot_resid <- function(data_basis, q = 1, obs = NULL, data_inds = NULL, output_i
 # similar plotting to PlotData?
 # need to allow alternative fields?
 
-#' Projects and reconstructs runs
+#' Plotting reconstructions
+#' 
+#' 
 #'
 #' @param data_basis Output of [create_data_basis()]
 #' @param q Single value indicating where to truncate `data_basis$basis`, defaults to 1.
-#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `data_basis$centred_field`. If NULL, plots all contained in `data_basis`.
-#' @param output_inds Which output locations to plot, corresponding to the rows of `data_basis$centred_field` If NULL, plots all.
+#' @param data_inds Which (simulation) data to plot, corresponding to the columns of `data_basis$centred_field`. If `NULL`, plots all contained in `data_basis`.
 #' @param add_mean Whether to add the mean (default), or plot the centred data.
-#' @param residual
-#' @param input_values
-#' @param input_name
-#' @param output_name
-#' @param ...
+#' @param residual Whether to plot the residual, or the reconstruction and true output (default).
+#' @param output_name Output name. If not provided, labels as 'Output'.
 #'
 #' @returns description
 #'
 #' @export
-plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, residual = FALSE, input_values = NULL, input_name = NULL, output_name = NULL, ...){
+plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, residual = FALSE, output_name = NULL){
 
   ell <- nrow(data_basis$basis)
   n <- ncol(data_basis$centred_field)
@@ -411,7 +409,7 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
   recons <- recon_field(fields, basis)
 
   # Extract dimension names and locations from data_basis
-  input_values <- data_basis$output_grid[1:ell,]
+  input_values <- data_basis$output_grid
   input_names <- colnames(data_basis$output_grid)
 
   # If not provided, set
@@ -555,7 +553,7 @@ plot_recon <- function(data_basis, q = 1, data_inds = 1:16, add_mean = TRUE, res
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators.
 #' @param samples Samples to be plotted, likely the output of [sample_ind_em()] or [sample_basis_em]. If not provided, creates samples via `emulator` and `design`.
 #' @param data_inds If provided, plots the true simulator output over the emulator samples. The indices should be ordered in the same way as in `design` or `samples`, and correspond to the columns of `data_basis$centred_field`.
-#' @param output_inds Which output locations to plot, corresponding to the rows of `data_basis$centred_field` If NULL, plots all.
+#' @param output_inds Which output locations to plot, corresponding to the rows of `data_basis$centred_field` If `NULL`, plots all.
 #' @param sample_inds If provided, plots the selected samples only (whilst still using all samples to calculate the mean and prediction interval).
 #' @param interval Prediction interval to plot. Defaults to 0.95, can be in \eqn{(0,1)}.
 #' @param add_mean Whether to add the mean (default), or plot the centred data.
@@ -840,7 +838,7 @@ plot_samples <- function(data, output_grid = NULL, emulator = NULL, design = NUL
 }
 
 
-#' Pairs plot
+#' Plotting pairs of inputs/outputs
 #'
 #' Plot pairs of coefficients and/or inputs, potentially coloured by a 3rd variable.
 #'
@@ -966,27 +964,27 @@ plot_pair <- function(data, x = NULL, y = NULL, col = NULL, obs = NULL, obs_var 
 #'
 #' @param data_basis Output of [create_data_basis()]
 #' @param obs Optional. If provided, a vector with length equal to the number of rows of `data` or `data$centred_field`, to be plotted in red over the other simulations.
-#' @param q Maximum basis size to plot, defaults to NULL which uses all basis vectors in `data_basis$basis`.
+#' @param q Maximum basis size to plot, defaults to `NULL` which uses all basis vectors in `data_basis$basis`.
 #' @param ... Options to pass to [errors()]
 #'
 #' @returns description
 #'
 #' @export
-plot_recon_error <- function(data_basis, obs, qmax = NULL, ...){
+plot_recon_error <- function(data_basis, obs, q = NULL, ...){
 
   n <- ncol(data_basis$basis)
 
-  if (is.null(qmax)){
+  if (is.null(q)){
     qmax <- n
   }
 
   # Calculate R_W for each truncation
-  RW <- errors(data_basis$basis[,1:qmax], obs, ...)
+  RW <- errors(data_basis$basis[,1:q], obs, ...)
 
   # Theoretical bound
   bound <- stats::qchisq(0.995, length(obs))/length(obs)
 
-  plot <- ggplot(data.frame(q = 1:qmax, y = RW), aes(x = .data$q, y = .data$y)) +
+  plot <- ggplot(data.frame(q = 1:q, y = RW), aes(x = .data$q, y = .data$y)) +
     geom_line(col = 'red') +
     geom_point(col = 'red', size = 0.75) +
     ylim(0,RW[1]) +
@@ -998,13 +996,13 @@ plot_recon_error <- function(data_basis, obs, qmax = NULL, ...){
 }
 
 
-#' Basis variance explained
+#' Plotting variance explained
 #'
 #' Plots the proportion of variance cumulatively explained by each basis vector, either individually or cumulatively.
 #'
 #' @param data_basis Output of [create_data_basis()]
 #' @param type Whether to plot the 'cumulative' variance explained, or the variance explained by each 'individual' vector.
-#' @param q Maximum basis size to plot, defaults to NULL which uses all basis vectors in `data_basis$basis`.
+#' @param q Maximum basis size to plot, defaults to `NULL` which uses all basis vectors in `data_basis$basis`.
 #' @param ... Options to pass to [var_explained()]
 #'
 #' @returns Plot.
@@ -1133,11 +1131,11 @@ plot_predictions <- function(predictions, design = NULL, inputs = NULL, output_i
 #'
 #' Pairs plots and 1D densities of NROY space
 #'
-#' @param design Data frame of inputs, possibly with a TRUE/FALSE final column named `NROY`, or the output of [history_match()], in which case the function uses the stored `$design`.
-#' @param k Indices relating to which columns of `design` to plot. If NULL, plots all.
-#' @param NROY Vector of TRUE/FALSE labels, corresponding to rows of `design`. If NULL, uses the final column of `design`.
+#' @param design Data frame of inputs, possibly with a `TRUE`/`FALSE` final column named `NROY`, or the output of [history_match()], in which case the function uses the stored `$design`.
+#' @param k Indices relating to which columns of `design` to plot. If `NULL`, plots all.
+#' @param NROY Vector of `TRUE`/`FALSE` labels, corresponding to rows of `design`. If `NULL`, uses the final column of `design`.
 #' @param impl Vector of implausibility values, corresponding to rows of `design`. If provided, the lower pairs plots are coloured by implausibility instead of by whether points are in NROY. Defaults to `NULL`.
-#' @param truth A point in input space to be added to the pairs plots, perhaps representing a known true input value, or a default setting. Defaults to NULL, in which case no point is added.
+#' @param truth A point in input space to be added to the pairs plots, perhaps representing a known true input value, or a default setting. Defaults to `NULL`, in which case no point is added.
 #'
 #' @returns Pairs plot.
 #' @export
@@ -1268,7 +1266,7 @@ plot_NROY <- function(design, k = NULL, NROY = NULL, impl = NULL, truth = NULL){
 
 
 
-#' Plot NROY samples
+#' Plotting NROY samples
 #'
 #' Given emulator/predictions, reconstructs data and plots emulator (expectation) for a set of runs, perhaps predictions within an NROY space. Allows comparison between sets of runs.
 #'
@@ -1276,7 +1274,7 @@ plot_NROY <- function(design, k = NULL, NROY = NULL, impl = NULL, truth = NULL){
 #' @param emulator A single emulator, or list of emulators, usually fitted with [fit_emulators()], corresponding to basis coefficients.
 #' @param design Input data frame, where each row is a point at which to evaluate the emulators. Must contain named columns for all inputs that were used in training the provided emulators.
 #' @param simulations If provided, plots another set of predictions/simulations in the background, for example simulator output itself for comparison.
-#' @param output_grid Optional. If NULL, inherits from `data_basis`. Provides labels for each input, which are used to determine whether to plot as a single curve, multiple curves, or a 2D field.
+#' @param output_grid Optional. If `NULL`, inherits from `data_basis`. Provides labels for each input, which are used to determine whether to plot as a single curve, multiple curves, or a 2D field.
 #' @param obs Optional. If provided, a vector with length equal to the number of rows of `data_basis$centred_field`, to be plotted in red over the other simulations.
 #' 
 #' @export
@@ -1288,8 +1286,22 @@ plot_nroy_samples <- function(data_basis = NULL, emulator = NULL, design = NULL,
   # If other sets of simulations/predictions are provided, combine
   # By default, assumes samps are the 'newest' / latest NROY, and so gives highest integer
   if (!(is.null(simulations))){
-    samps <- cbind(simulations, samps)
-    col_vec <- as.factor(c(rep(0, ncol(simulations)), rep(1, nrow(design))))
+    
+    if (is.list(simulations)){
+      col_vec <- NULL
+      tmp_samps <- NULL
+      for (i in 1:length(simulations)){
+        tmp_samps <- cbind(tmp_samps, simulations[[i]])
+        col_vec <- c(col_vec, rep(i-1, ncol(simulations[[i]])))
+      }
+      samps <- cbind(tmp_samps, samps)
+      col_vec <- as.factor(c(col_vec, rep(length(simulations), nrow(design))))
+    }
+    
+    else {
+      samps <- cbind(simulations, samps)
+      col_vec <- as.factor(c(rep(0, ncol(simulations)), rep(1, nrow(design))))
+    }
   }
 
   else {

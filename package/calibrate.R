@@ -18,7 +18,7 @@
 #' 
 #' Instead of providing emulators, the `true_output` can be given in order to calculate the true implausibility/NROY space, obtained by running the simulator exactly (emulator variance = zero). In this case, the length of the observations and the true output should always be the same. By default, the function assumes the multivariate implausibility is desired if the dimension is at least 50, else calculates a set of 1D implausibilities. This behaviour can be overriden by setting `multivariate`.
 #'
-#' @param emulator Either a single emulator, or a list of emulators, that provide predictions for the output(s) to be calibrated to. Likely an object output by `FitEmulators`. If `NULL`, `true_output` must be provided instead. 
+#' @param emulator Either a single emulator, or a list of emulators, that provide predictions for the output(s) to be calibrated to. Likely an object output by [fit_emulators()]. If `NULL`, `true_output` must be provided instead. 
 #' @param design Inputs at which to calculate the implausibility. If `NULL`, `previous_wave` must be provided instead. In this case, the implausibility is evaluated at all inputs in the current NROY space according to `previous_wave`.
 #' @param data_basis If the multivariate implausibility is to be calculated, then the function needs the basis that the emulated coefficients relate to. Likely an object output by [create_data_basis()]. If `NULL`, assumes that calculating the 1D implausibility independently across emulated outputs.
 #' @param obs The observations. Can be a single value or a vector. Its length needs to either match the number of emulators (1D implausibility case), the number of columns provided in `true_output`, or the dimension l of the basis vectors in `data_basis$basis`.
@@ -28,7 +28,7 @@
 #' @param true_output The actual simulator output corresponding to `design`, so that the 'true' implausibility (i.e., with the exact output and zero variance) is calculated. Defaults to `NULL`. If provided, number of columns needs to be consistent with length of `obs`.
 #' @param multivariate Whether to calculate the k-dim implausibility (`TRUE`) or k 1D implausibilities (`FALSE`). The default is `auto`, which interprets which is desired given the provided lengths of `emulator` and `obs`.
 #' @param previous_wave The previous wave of history matching, containing a set of points that are in the current NROY space. Should be the output of a previous evaluation of [history_match()], or contain the same fields.
-#' @param ... kmax, threshold, etc.
+#' @param ... Options to pass to specific implausibility functions, e.g., `kmax`, `threshold`, `n_cores`.
 #' 
 #' @returns \item{impl}{The implausibility for each input, corresponding to the rows of `design`. If calculating multiple 1D implausibilities, output is a matrix with the corresponding number of columns.}
 #' \item{NROY}{The proportion of points that are in NROY space.}
@@ -253,9 +253,10 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. In the case of l independent outputs, can be provided as a vector of length l. In the case of the multivariate implausibility, needs to be an lxl matrix.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
 #' @param obs_inds If the observation vector is a subset of the full output as contained in `data_basis$basis`, this selects the indices from the full output that correspond to observations. Defaults to `NULL`, which corresponds to all outputs observed.
-#' @param weightinv If not NULL, the inverse of W = var_err + var_disc, used for projection
+#' @param weightinv If not `NULL`, the inverse of W = `obs_var` + `disc_var`, used for projection
 #' @param basis_uncertainty Whether to include the variance from deleted basis vectors. Defaults to `TRUE`.
 #' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \eqn{\ell} degrees of freedom.
+#' @param n_cores Number of cores to use for parallel emulator fitting. Defaults to `ceiling(parallel::detectCores()/2)`. To switch from `mclapply` to `lapply`, set to 1.
 #' 
 #' @returns \item{impl}{Vector of implausibilities corresponding to the rows of expectation and variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
@@ -263,7 +264,8 @@ history_match <- function(emulator = NULL, design = NULL, data_basis = NULL, obs
 #' \item{inNROY}{Vector indicating whether a parameter setting is ruled out.}
 #'
 #' @export
-impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_inds = NULL, weightinv = NULL, basis_uncertainty = TRUE, threshold = NULL){
+impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_inds = NULL, weightinv = NULL, basis_uncertainty = TRUE, threshold = NULL, 
+                       n_cores = ceiling(parallel::detectCores()/2)){
   
   expectation <- predictions$expectation
   variance <- predictions$variance
@@ -378,7 +380,7 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
     WProj <- project_var(W, Basis[obs_inds,], weightinv = weightinv)
   }
   
-  if (run_in_parallel){
+  if (n_cores > 1){
     impl <- as.numeric(parallel::mclapply(1:n, 
                                           function(i) impl_coeff(expectation[i,], variance[i,], ObsProj, WProj, 0*WProj),
                                           mc.cores = n_cores))
@@ -413,6 +415,7 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`. In the case of l independent outputs, can be provided as a vector of length l. In the case of the multivariate implausibility, needs to be an lxl matrix.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
 #' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \eqn{\ell} degrees of freedom.
+#' @param n_cores Number of cores to use for parallel emulator fitting. Defaults to `ceiling(parallel::detectCores()/2)`. To switch from `mclapply` to `lapply`, set to 1.
 #' 
 #' @returns \item{impl}{Vector of implausibilities corresponding to the rows of expectation and variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
@@ -420,7 +423,8 @@ impl_field <- function(predictions, data_basis, obs, obs_var, disc_var = 0, obs_
 #' \item{inNROY}{Vector indicating whether a parameter setting is ruled out.}
 #'
 #' @export
-impl_field_ind <- function(predictions, obs, obs_var, disc_var = 0, threshold = NULL){
+impl_field_ind <- function(predictions, obs, obs_var, disc_var = 0, threshold = NULL, 
+                           n_cores = ceiling(parallel::detectCores()/2)){
   
   expectation <- predictions$expectation
   variance <- predictions$variance
@@ -480,7 +484,7 @@ impl_field_ind <- function(predictions, obs, obs_var, disc_var = 0, threshold = 
   
   W <- obs_var + disc_var
   
-  if (run_in_parallel){
+  if (n_cores > 1){
     impl <- as.numeric(parallel::mclapply(1:n, 
                                           function(i) t(obs - expectation[i,]) %*% get_inverse(W + diag(variance[i,])) %*% c(obs - expectation[i,]),
                                           mc.cores = n_cores))
@@ -553,6 +557,7 @@ impl_coeff <- function(expectation, variance, obs, obs_var, disc_var){
 #' @param obs_var Observation error variance matrix. If a single value is provided, assumes the observation error is constant and uncorrelated across all outputs provided in `obs`.
 #' @param disc_var Discrepancy variance matrix. Defaults to zero as it is possible to set `obs_var` as the sum of the observation error variance and the discrepancy variance, given that internally these two terms are treated independently and summed. The same rules apply as for providing `obs_var`. 
 #' @param threshold The threshold used to define NROY space. Defaults to `NULL`, which assumes the 0.995 quantile of the chi-squared distribution with \eqn{\ell} degrees of freedom.
+#' @param n_cores Number of cores to use for parallel emulator fitting. Defaults to `ceiling(parallel::detectCores()/2)`. To switch from `mclapply` to `lapply`, set to 1.
 #'
 #' @returns \item{impl}{Vector of implausibilities corresponding to the rows of expectation and variance.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
@@ -562,7 +567,8 @@ impl_coeff <- function(expectation, variance, obs, obs_var, disc_var){
 #' @export
 #'
 #' @examples
-impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold = NULL){
+impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold = NULL, 
+                            n_cores = ceiling(parallel::detectCores()/2)){
 
   ell <- nrow(true_output)
   n <- ncol(true_output)
@@ -590,7 +596,7 @@ impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold =
   
   tmp_inverse <- get_inverse(obs_var + disc_var)
   
-  if (run_in_parallel){
+  if (n_cores > 1){
     impl <- as.numeric(parallel::mclapply(1:n, 
                                           function(i) t(obs - true_output[,i]) %*% tmp_inverse %*% c(obs - true_output[,i]),
                                           mc.cores = n_cores))
@@ -614,7 +620,7 @@ impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold =
 }
 
 
-#' 1D implausibility
+#' Independent implausibility for 1 or more metrics
 #'
 #' Calculates the 1D implausibility for 1 or more metrics
 #'
@@ -624,6 +630,7 @@ impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold =
 #' @param disc_var Discrepancy variance. Defaults to zero as this may be included in `obs_var`. The same rules apply as for providing `obs_var`. 
 #' @param kmax Which kth-max implausibility to use to define NROY space. Defaults to 1 (i.e. use the maximum implausibility across all outputs to classify an input).
 #' @param threshold Threshold to use for defining NROY space. Defaults to 3.
+#' @param n_cores Number of cores to use for parallel emulator fitting. Defaults to `ceiling(parallel::detectCores()/2)`. To switch from `mclapply` to `lapply`, set to 1.
 #'
 #' @returns \item{impl}{The implausibility for each input, corresponding to the rows of `design`. If calculating multiple implausibilities, output is a matrix with the corresponding number of columns.}
 #' \item{threshold}{The implausibility threshold T that was used to define NROY space.}
@@ -633,7 +640,8 @@ impl_field_true <- function(true_output, obs, obs_var, disc_var = 0, threshold =
 #' \item{pass_N}{The proportion of points that are in the marginal NROY space for N of the k provided constraints, for N=0,...k.}
 #'
 #' @export
-impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 3){
+impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 3, 
+                 n_cores = ceiling(parallel::detectCores()/2)){
   
   expectation <- predictions$expectation
   variance <- predictions$variance
@@ -672,7 +680,7 @@ impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 
   obs <- as.numeric(obs)
   
   # Calculate implausibility
-  if (run_in_parallel){
+  if (n_cores > 1){
     impl <- parallel::mclapply(1:ell, 
                                function(k) impl1D(expectation[,k], variance[,k], obs[k], obs_var[k], disc_var[k]),
                                mc.cores = n_cores)
@@ -704,7 +712,7 @@ impl <- function(predictions, obs, obs_var, disc_var = 0, kmax = 1, threshold = 
 }
 
 
-#' 1D implausiblity
+#' Single implausibility calculation
 #' 
 #' Calculates the implausibility for a single output, at a single input location.
 #'
@@ -800,7 +808,7 @@ pass_kth_metric <- function(impl, threshold = 3){
 }
 
 #### RENAME? pass_by_run? ####
-#' Number of constraints satisfied.
+#' Number of constraints satisfied
 #' 
 #' How many inputs pass N/k constraints.
 #'

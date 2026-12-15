@@ -1,22 +1,18 @@
-#' Functions for basis construction, manipulation
-
-# Edit so that the input values/name are already included in the basis
-
 #' Formatting data
 #'
 #' Formats data so that it is in the correct form for use in other functions, and calculates the (weighted) SVD basis of the ensemble
 #'
 #' @param data a matrix containing individual fields in the columns (i.e. the matrix has dimension \eqn{\ell \times n})
-#' @param weightinv the inverse of \eqn{\ell \times \ell} positive definite weight matrix \eqn{\textbf{W}}. If NULL, the identity matrix is used
-#' @param centre_data if TRUE, centres the data prior to calculating the basis
+#' @param weightinv the inverse of \eqn{\ell \times \ell} positive definite weight matrix \eqn{\textbf{W}}. If `NULL`, the identity matrix is used
+#' @param centre_data if `TRUE`, centres the data prior to calculating the basis
 #' @param W square positive definite variance matrix
-#' @param coeffs Whether to calculate and store projected coefficents, defaults to TRUE.
+#' @param coeffs Whether to calculate and store projected coefficents, defaults to `TRUE`.
 #' @param output_grid Optional. Provides labels for each input, which are used to determine whether to plot as a single curve, multiple curves, or a 2D field.
-#' @param store_eigen if TRUE, stores \eqn{\textbf{Q}}, lambda from eigendecomposition of \eqn{\textbf{W}} (in order to make later calculations more efficient)
+#' @param store_eigen if `TRUE`, stores \eqn{\textbf{Q}}, lambda from eigendecomposition of \eqn{\textbf{W}} (in order to make later calculations more efficient)
 #'
-#' @returns \item{basis}{The (weighted) SVD basis of the centred ensemble if centre_data = TRUE, of the original data otherwise}
-#' \item{centred_field}{The centred data if centre_data = TRUE, the original data otherwise.}
-#' \item{ensemble_mean}{The mean across the columns of the data. A zero vector if centre_data = FALSE}
+#' @returns \item{basis}{The (weighted) SVD basis of the centred ensemble if `centre_data = TRUE`, of the original data otherwise}
+#' \item{centred_field}{The centred data if c`entre_data = TRUE`, the original data otherwise.}
+#' \item{ensemble_mean}{The mean across the columns of the data. A zero vector if `centre_data = FALSE`}
 #' \item{coeffs}{Projected coefficients}
 #'
 #' @export
@@ -102,7 +98,7 @@ create_data_basis <- function(data, weightinv = NULL, W = NULL, centre_data = TR
 #' 
 #' Processes data into the correct form for emulation of q coefficients
 #' 
-#' @param design n x p matrix of inputs. Usually should already be scaled, and in the same order as the fields in data_basis
+#' @param design \eqn{n \times p} matrix of inputs. Usually should already be scaled, and in the same order as the fields in `data_basis`
 #' @param data_basis Object created by [create_data_basis()], containing basis, centred fields, and other information
 #' @param q The number of basis vectors to project onto
 #' @param weightinv matrix to use for projection. By default, looks for this in data_basis, can be overwritten in the function arguments if desire a different weighted projection
@@ -226,7 +222,7 @@ get_inverse <- function(W){
 #'
 #' @param data Data matrix to be projected, where each column is a representation on the original field
 #' @param basis Basis matrix
-#' @param weightinv If NULL, uses standard SVD projection. Otherwise, uses weighted projection.
+#' @param weightinv If `NULL`, uses standard SVD projection. Otherwise, uses weighted projection.
 #'
 #' @returns Matrix of basis coefficients
 #'
@@ -405,13 +401,13 @@ recon_field <- function(field, basis, ...){
 
 
 
-#' Matrix projection
+#' Covariance matrix projection onto a basis
 #'
 #' Projects a variance matrix onto a given basis
 #'
 #' @param mat A square matrix to be projected onto the basis
 #' @param basis The basis to project with
-#' @param weightinv The inverse of positive definite matrix W. If NULL, uses the standard projection, otherwise projects in the norm given by W.
+#' @param weightinv The inverse of positive definite matrix W. If `NULL`, uses the standard projection, otherwise projects in the norm given by W.
 #'
 #' @returns The projection of the original matrix on the basis.
 #'
@@ -440,8 +436,8 @@ project_var <- function(mat, basis, weightinv = NULL){
 #'
 #' @param obs The observations
 #' @param basis Basis to project and reconstruct the observations with
-#' @param weightinv Inverse of weight matrix W. If NULL (default), calculates the mean squared error
-#' @param scale If TRUE, scales by the dimension (so analogous to mean squared error)
+#' @param weightinv Inverse of weight matrix W. If `NULL` (default), calculates the mean squared error
+#' @param scale If `TRUE`, scales by the dimension (so analogous to mean squared error)
 #'
 #' @returns The reconstruction error
 #'
@@ -483,7 +479,7 @@ recon_error <- function(obs, basis, weightinv = NULL, scale = FALSE){
 #' 
 #' @param obs (Centred) observation vector
 #' @param basis The basis to project onto
-#' @param weightinv the inverse of \eqn{\ell \times \ell} positive definite weight matrix \eqn{\textbf{W}}. If NULL, the identity matrix is used
+#' @param weightinv the inverse of \eqn{\ell \times \ell} positive definite weight matrix \eqn{\textbf{W}}. If `NULL`, the identity matrix is used
 #' 
 #' @returns Vector of reconstruction errors for the observations
 #' 
@@ -511,7 +507,7 @@ errors <- function(basis, obs, weightinv=NULL){
 #' Calculates the proportion of the data that is explained by projection onto a basis.
 #'
 #' @param data_basis Object containing the basis `$basis`.
-#' @param q The first $q$ basis vectors to use
+#' @param q The first \eqn{q} basis vectors to use
 #' @param data The data to be explained, if it's not `data_basis$centred_field`.
 #' @param ... Arguments to pass to `[var_single()]`
 #'
@@ -550,7 +546,7 @@ var_explained <- function(data_basis, q = 10, data = NULL, ...){
 #'
 #' @param basis The basis
 #' @param data The data to be explained
-#' @param weightinv Inverse of W (identity if NULL)
+#' @param weightinv Inverse of W (identity if `NULL`)
 #' @param total_sum The total sum of squares of the data with respect to W
 #' @param psi t(original_basis) %*% weightinv %*% original_basis, where the new basis is a linear combination of some original basis
 #' @param basis_lincom Vector of linear combinations (if new basis is a linear combination of some original basis)
